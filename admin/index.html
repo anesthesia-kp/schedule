@@ -13,7 +13,7 @@
   // ever, per browser tab — see index.html's matching comment for why this
   // guard exists (it fixes a real reload-loop incident on the user site).
   var PAGE = 'admin';
-  var BUILD = 158;    // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 159;    // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('../versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -1050,9 +1050,12 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
       <div class="card-title secth" onclick="toggleSect('paste')" title="Click to open or close this section"><span class="secta" id="secta_paste">▸</span>Paste a list of shifts</div>
       <div id="sect_paste" style="display:none">
       <div style="font-size:11.5px;color:var(--t2);line-height:1.55;margin-bottom:8px">
-        One shift per line. Separate the columns with a <b>tab or a comma</b>:
-        <b>label · start · end · site</b> — everything after the label is optional.
-        A header row is ignored if you paste one. Times use the same 24-hour rules as everywhere else: <b>0730</b>, <b>7:30</b> or <b>07.30</b>.<br>
+        One shift per line, or a table pasted straight from a document. Columns, separated by tabs, commas or spaces:
+        <b>label · times · site · family · role · capacity</b> — everything after the label is optional.
+        Times are one range (<b>715-1545</b>, <b>7:15-15:45</b>, <b>7:15am-3:45pm</b>) or two columns (<b>0730</b> · <b>1730</b>).
+        A note in brackets after the times sets a staffing rule of 1 person on those days: <b>(Sun)</b>, <b>(M-Sat)</b>, <b>(every Monday)</b>; <b>(as needed)</b> sets none.
+        <b>(MD)</b>, <b>(CRNA)</b> or <b>(Both)</b> after a name sets its role; a heading such as <b>CRNA Shift Definitions</b> sets it for every shift below.
+        A name that matches a shift already in the catalog updates that shift.<br>
         <b>Nothing is written until you have read the preview and pressed the button under it</b> (§3).
       </div>
       <textarea class="inp" id="catPaste" rows="6" style="width:100%;font-family:'Hanken Grotesk',system-ui,sans-serif;font-size:12px" placeholder="D10&#9;0730&#9;1730&#9;Oakland&#9;Weekday daytime&#9;MD&#9;1&#10;Call 16&#9;1530&#9;0730&#9;Oakland&#9;Call&#9;MD&#10;Eye Call&#9;0730&#9;1530"></textarea>
@@ -6115,27 +6118,117 @@ window.dupShiftInto=function(){
 let _dupDemand=null;
 
 // ── Paste a list ──
+// [159 · §599 · §600] He pastes his shift tables as he writes them: "D8 ⇥ 715-1545", "N12 ⇥ 1915-745 (M-Sat)",
+// "OB-D10 (MD) ⇥ 730-1730 (every 2nd/4th Tuesday and every Wednesday)". The readers below take a time range in one cell,
+// am/pm times, a note in brackets after the times, and a role in brackets after the name. Still strict about VALUES:
+// a time that cannot be read rejects its row with a reason, and a day note this page's staffing rules cannot hold is
+// listed for him to set by hand, never guessed.
+function pasteTime(raw){
+  const t=String(raw==null?'':raw).trim().toLowerCase().replace(/\s+/g,'');
+  const ap=/^(\d{1,2})(?:[:.]?(\d{2}))?(a|am|p|pm)$/.exec(t);
+  if(ap){
+    let h=Number(ap[1]); const mi=ap[2]?Number(ap[2]):0;
+    if(h<1||h>12) return {ok:false,why:ap[1]+' is not an hour on a 12-hour clock (1–12).'};
+    if(mi>59) return {ok:false,why:ap[2]+' is not a valid number of minutes (00–59).'};
+    h=h%12+(ap[3][0]==='p'?12:0);
+    return {ok:true,val:pad(h)+':'+pad(mi)};
+  }
+  return parseHHMM(t);
+}
+window.pasteTimeProbe=pasteTime;
+// A start–end range in one cell: 715-1545 · 0715–1545 · 7:15 - 15:45 · 7:15am-3:45pm · 7am to 3pm. null = not a range.
+function pasteRange(cell){
+  const t=String(cell==null?'':cell).trim();
+  const m=/^(.+?)\s*(?:-|–|—|\bto\b)\s*(.+)$/i.exec(t);
+  if(!m||!/\d/.test(m[1])||!/\d/.test(m[2])) return null;
+  return {a:pasteTime(m[1]),b:pasteTime(m[2])};
+}
+window.pasteRangeProbe=pasteRange;
+// A day note → a staffing rule of 1 person. {rule} · {asNeeded} · {hand} (a note today's rules cannot hold) · null (no note).
+const _PASTE_DAYS={su:0,sun:0,sunday:0,sundays:0,m:1,mo:1,mon:1,monday:1,mondays:1,tu:2,tue:2,tues:2,tuesday:2,tuesdays:2,
+  w:3,we:3,wed:3,wednesday:3,wednesdays:3,th:4,thu:4,thur:4,thurs:4,thursday:4,thursdays:4,f:5,fr:5,fri:5,friday:5,fridays:5,
+  sa:6,sat:6,saturday:6,saturdays:6};
+function pasteDayRule(note){
+  const t=String(note||'').toLowerCase().trim();
+  if(!t) return null;
+  if(/as\s*needed|\bprn\b/.test(t)) return {asNeeded:true};
+  if(/\d|\bother\b|\blast\b|alternat|biweekly|fortnight/.test(t)) return {hand:true};
+  if(/^(every\s*day|daily|all\s*days?)$/.test(t)) return {rule:{when:'daily',min:1}};
+  if(/^(weekdays?|mon(day)?\s*[-–]\s*fri(day)?|m\s*[-–]\s*f)$/.test(t)) return {rule:{when:'weekdays',min:1}};
+  if(/^(weekends?|sat(urday)?\s*[-–]\s*sun(day)?)$/.test(t)) return {rule:{when:'weekends',min:1}};
+  const parts=t.replace(/\b(every|each|only|on|and)\b/g,' ').replace(/\s*[-–]\s*/g,'-').replace(/[,/+;&]/g,' ').split(/\s+/).filter(Boolean);
+  const days=new Set();
+  for(const p of parts){
+    const r=/^([a-z]+)-([a-z]+)$/.exec(p);
+    if(r){
+      const a=_PASTE_DAYS[r[1]], b=_PASTE_DAYS[r[2]];
+      if(a===undefined||b===undefined) return {hand:true};
+      for(let d=a;;d=(d+1)%7){ days.add(d); if(d===b) break; }
+      continue;
+    }
+    if(_PASTE_DAYS[p]===undefined) return {hand:true};
+    days.add(_PASTE_DAYS[p]);
+  }
+  if(!days.size) return {hand:true};
+  return {rule:{when:'dow',days:[...days].sort((x,y)=>x-y),min:1}};
+}
+window.pasteDayRuleProbe=pasteDayRule;
 // Deliberately forgiving about SHAPE and strict about VALUES: tabs or commas, an optional
 // header, any number of trailing columns missing. A bad time is a rejected ROW with a
 // reason, never a silently coerced value.
 function parsePasteRows(raw){
   const out=[];
+  const heads=[]; let headRole=null;   // [159 · §601] the headings met, and the role the latest one names
   const lines=String(raw||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   lines.forEach((line,i)=>{
-    const cells=line.split(/\t|,/).map(c=>c.trim());
-    // Drop a header row if the first cell plainly names a column rather than a shift.
+    let cells=line.split(/\t|,/).map(c=>c.trim());
+    // [159] No tab or comma: "N8 2315-745" or "D4 715-1115 (as needed)" — the name, then the range (and its note) at the end.
+    if(cells.length===1){
+      const m=/^(.*?\S)\s+(\d[\d:.]*\s*(?:am|pm|a|p)?\s*(?:-|–|—|to)\s*\d[\d:.]*\s*(?:am|pm|a|p)?(?:\s*\([^()]*\))?)$/i.exec(line);
+      if(m&&pasteRange(m[2].replace(/\s*\([^()]*\)\s*$/,''))) cells=[m[1].trim(),m[2].trim()];
+    }
+    // Drop a header row whose first cell names a column.
     if(i===0 && /^(label|shift|name)$/i.test(cells[0]||'')) return;
+    // [159 · §601] A heading line: no times, the line names the list ("CRNA Shift Definitions", "MD shifts") or is a role on its
+    // own ("CRNA", "MD:"). It is not a shift. A role it names marks every shift below it, until the next heading; a row's own
+    // role column or "(MD)" after its name still wins. Both tables pasted together each mark their own shifts.
+    if(cells.length===1){
+      const t=cells[0];
+      const isC=/\bCRNAs?\b/i.test(t), isM=/\bMDs?\b/i.test(t);
+      if(/shift|definition/i.test(t)||/^(?:MDs?|CRNAs?|both)\s*:?$/i.test(t)){
+        headRole=isC&&isM?'Both':isC?'CRNA':isM?'MD':(/^both\s*:?$/i.test(t)?'Both':null);
+        heads.push({line:i+1,text:t,role:headRole});
+        return;
+      }
+    }
     // [87 · §95] label · start · end · site · FAMILY · ROLE · CAPACITY. The first four are
     // build 56's and are unchanged, so every list anyone has already written still pastes.
     // The three new ones exist because a pasted block used to land half-configured and need a
     // second pass by hand — which is the whole thing §95 asks to stop.
-    const [label,st,en,site,fam,role,cap]=cells;
+    let [label,st,en,site,fam,role,cap]=cells;
     if(!label) return;
     const row={line:i+1,label,raw:line};
-    const ps=parseHHMM(st||''), pe=parseHHMM(en||'');
-    if(!ps.ok){ row.reject='start time — '+ps.why; out.push(row); return; }
-    if(!pe.ok){ row.reject='end time — '+pe.why; out.push(row); return; }
-    row.start=ps.val; row.end=pe.val;
+    // [159] A note in brackets after the times; a range in one cell moves the later columns up by one.
+    const noteOf=c=>{ const m=/^(.*?)\s*\(([^()]*)\)\s*$/.exec(String(c==null?'':c)); return m?[m[1],m[2].trim()]:[c,'']; };
+    let note='';
+    const [stTime,stNote]=noteOf(st);
+    const rg=pasteRange(stTime);
+    if(rg){
+      note=stNote; [site,fam,role,cap]=[en,site,fam,role];
+      if(!rg.a.ok){ row.reject='start time — '+rg.a.why; out.push(row); return; }
+      if(!rg.b.ok){ row.reject='end time — '+rg.b.why; out.push(row); return; }
+      row.start=rg.a.val; row.end=rg.b.val;
+    } else {
+      if(en!==undefined){ const [e2,n2]=noteOf(en); en=e2; note=n2; }
+      const ps=pasteTime(st||''), pe=pasteTime(en||'');
+      if(!ps.ok){ row.reject='start time — '+ps.why; out.push(row); return; }
+      if(!pe.ok){ row.reject='end time — '+pe.why; out.push(row); return; }
+      row.start=ps.val; row.end=pe.val;
+    }
+    if(note){ row.note=note; row.dayRule=pasteDayRule(note); }
+    // [159] "OB-D10 (MD)": the role in brackets after the name, when no role column says otherwise. The name stays as written.
+    if(!role){ const rm=/\((MD|CRNA|Both)\)\s*$/i.exec(label); if(rm) role=rm[1]; }
+    if(!role&&headRole){ role=headRole; row.head=heads.length-1; }   // [159 · §601] from the heading above
     if(site){
       const match=siteList().find(x=>x.toLowerCase()===site.toLowerCase());
       if(!match){ row.reject='site "'+site+'" is not one of '+siteList().join(' or '); out.push(row); return; }
@@ -6163,6 +6256,13 @@ function parsePasteRows(raw){
     }
     row.id=label.toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
     if(!row.id){ row.reject='that label has no letters or numbers in it, so it cannot be an id'; out.push(row); return; }
+    // [159 · §602] "Eye Call" pasted while the catalog holds "Eye Call" under the code EYE: the same shift, updated, never a
+    // near-duplicate beside it. Capitals and spaces are ignored; two existing shifts with that one name match neither.
+    if(!(catalog.shifts||{})[row.id]){
+      const norm=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim();
+      const hits=Object.entries(catalog.shifts||{}).filter(([k,v])=>v&&norm(v.label)===norm(label));
+      if(hits.length===1){ row.id=hits[0][0]; row.byName=true; }
+    }
     out.push(row);
   });
   // A list that names the same shift twice is a mistake worth catching before it is applied.
@@ -6172,6 +6272,7 @@ function parsePasteRows(raw){
     if(seen.has(r.id)) r.reject='"'+seen.get(r.id)+'" on line '+seen.get(r.id+'_line')+' is the same shift';
     else { seen.set(r.id,r.label); seen.set(r.id+'_line',r.line); }
   }
+  out.heads=heads;   // [159 · §601]
   return out;
 }
 function pastePlan(){
@@ -6182,6 +6283,8 @@ function pastePlan(){
     if(r.reject){ reject.push(r); continue; }
     const ex=catalog.shifts?.[r.id];
     if(!ex){ create.push(r); continue; }
+    r.addRule=!!(r.dayRule&&r.dayRule.rule)&&!demandRules(ex).length;          // [159] never replaces rules he set
+    r.keepsRules=!!(r.dayRule&&r.dayRule.rule)&&!!demandRules(ex).length;
     if(!doUpdate){ skip.push({...r,why:'already exists, and "update existing" is off'}); continue; }
     // [87] Every field a paste can now carry takes part in before/after, so "already exactly
     // this" stays TRUE — a row that only changes a family must not be reported as no change.
@@ -6191,12 +6294,12 @@ function pastePlan(){
                  role:r.role!==undefined?r.role:(ex.role||''),
                  capacity:r.capacity!==undefined?r.capacity:(ex.capacity||1)};
     if(before.start===after.start&&before.end===after.end&&before.site===after.site
-       &&before.family===after.family&&before.role===after.role&&before.capacity===after.capacity){
+       &&before.family===after.family&&before.role===after.role&&before.capacity===after.capacity&&!r.addRule){
       skip.push({...r,why:'already exactly this'}); continue;
     }
     update.push({...r,before,after,label:ex.label||r.label});
   }
-  return {create,update,skip,reject};
+  return {create,update,skip,reject,heads:rows.heads||[],rows};
 }
 window.previewPaste=function(){
   const host=document.getElementById('catPastePreview'); if(!host) return;
@@ -6208,14 +6311,29 @@ window.previewPaste=function(){
     +(r.start&&r.end?esc(r.start)+'–'+esc(r.end)+' · '+esc(fmtDur(shiftMinutes(r.start,r.end))):(r.start||r.end)?'<b style="color:#4a1911">half a time</b>':'no times')
     +(r.site?' · '+esc(r.site):'')+(r.family?' · '+esc(famLabelOf(r.family)):'')
     +(r.role?' · '+esc(r.role):'')+(r.capacity?' · <svg class="lic" viewBox="0 0 24 24" aria-hidden="true" style="width:1.1em;height:1.1em;vertical-align:-.17em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2A5.5 5.5 0 0 1 22 20"/></svg>'+r.capacity:'')+'</span>';
+  // [159] what each note does: a staffing rule, nothing (as needed), or set by hand
+  const ruleNote=(r,existing)=>{
+    if(!r.note) return '';
+    const d=r.dayRule||{};
+    if(d.rule) return existing&&r.keepsRules?' · <span style="color:var(--t2)">('+esc(r.note)+') — keeps its own staffing rules</span>'
+      :' · staffing: <b>'+esc(ruleText(d.rule))+'</b>';
+    if(d.asNeeded) return ' · <span style="color:var(--t2)">('+esc(r.note)+') — no staffing rule</span>';
+    return ' · <b style="color:#4a1911">set staffing by hand: '+esc(r.note)+'</b>';
+  };
   let h='<div style="margin-top:11px;padding:11px 13px;border:1px solid var(--b1);border-radius:10px;background:var(--s2)">';
-  h+='<div style="font-weight:800;font-size:12.5px;margin-bottom:8px">This would '
+  // [159 · §601] each heading, and the shifts below it that it marked
+  const headLines=(p.heads||[]).map((hd,k)=>{
+    const n=(p.rows||[]).filter(r=>r.head===k&&!r.reject).length;
+    return '<div style="font-size:12px;padding:2px 0;color:var(--t2)">Heading: <b style="color:var(--t1)">'+esc(hd.text)+'</b> — '
+      +(hd.role?n+' shift'+(n===1?'':'s')+' below it marked <b style="color:var(--t1)">'+esc(hd.role)+'</b>':'not a shift')+'</div>';
+  }).join('');
+  h+='<div style="font-weight:800;font-size:12.5px;margin-bottom:8px">This paste: '
     +[p.create.length?p.create.length+' new':'',p.update.length?p.update.length+' changed':'',p.skip.length?p.skip.length+' left alone':'',p.reject.length?p.reject.length+' rejected':'']
-      .filter(Boolean).join(' · ')+'</div>';
+      .filter(Boolean).join(' · ')+'</div>'+headLines;
   if(p.create.length) h+='<div style="margin-bottom:7px">'+t('NEW','#e2ddd1;color:#1f2329')+'</div>'
-    +p.create.map(r=>'<div style="font-size:12px;padding:2px 0">'+fmt(r)+'</div>').join('');
+    +p.create.map(r=>'<div style="font-size:12px;padding:2px 0">'+fmt(r)+ruleNote(r,false)+'</div>').join('');
   if(p.update.length) h+='<div style="margin:9px 0 5px">'+t('CHANGED','#fbf3d9;color:#4a4f5a')+'</div>'
-    +p.update.map(r=>'<div style="font-size:12px;padding:2px 0">'+esc(r.label)+' <span class="mono" style="font-size:11px">'
+    +p.update.map(r=>'<div style="font-size:12px;padding:2px 0">'+esc(r.label)+ruleNote(r,true)+' <span class="mono" style="font-size:11px">'
       +esc(r.before.start||'—')+'–'+esc(r.before.end||'—')+(r.before.site?' · '+esc(r.before.site):'')
       +' <b style="color:#4a4f5a">→</b> '+esc(r.after.start||'—')+'–'+esc(r.after.end||'—')+(r.after.site?' · '+esc(r.after.site):'')
       +(r.after.family!==r.before.family?' · family '+esc(famLabelOf(r.after.family)):'')
@@ -6225,7 +6343,7 @@ window.previewPaste=function(){
     +p.skip.map(r=>'<div style="font-size:11.5px;color:var(--t2);padding:2px 0">'+esc(r.label)+' — '+esc(r.why)+'</div>').join('');
   if(p.reject.length) h+='<div style="margin:9px 0 5px">'+t('REJECTED','#efe9e8;color:#4a1911')+'</div>'
     +p.reject.map(r=>'<div style="font-size:11.5px;color:#4a1911;padding:2px 0">line '+r.line+': <b>'+esc(r.label||r.raw)+'</b> — '+esc(r.reject)+'</div>').join('');
-  h+='<div style="font-size:11.5px;color:var(--t2);margin-top:9px">Rejected rows are skipped; everything else still goes through. Columns: <b>label · start · end · site · family · role · capacity</b> — tab or comma separated, and you can stop after any of them. <b>Staffing rules are never touched by a paste</b>: they are a per-shift editor, not a text field.</div>';
+  h+='<div style="font-size:11.5px;color:var(--t2);margin-top:9px">Rejected rows are skipped; everything else still goes through. A day note sets a staffing rule of 1 person only on a new shift, or on one that has no staffing rules yet; a note marked <b>set staffing by hand</b> is not a rule this page can hold.</div>';
   if(p.create.length||p.update.length)
     h+='<div style="margin-top:11px"><button class="btn btn-primary" style="font-size:12.5px" onclick="applyPaste()">Apply — '
       +[p.create.length?'add '+p.create.length:'',p.update.length?'change '+p.update.length:''].filter(Boolean).join(' and ')+'</button></div>';
@@ -6240,7 +6358,10 @@ window.applyPaste=async function(){
     html:dlgText((p.create.length?'ADD '+p.create.length+' new shift'+(p.create.length===1?'':'s')+': '+p.create.map(r=>r.label).join(', ')+'\n\n':'')
     +(p.update.length?'CHANGE the times or site of '+p.update.length+': '+p.update.map(r=>r.label).join(', ')+'\n\n':'')
     +(p.reject.length?p.reject.length+' rejected row'+(p.reject.length===1?'':'s')+' will be skipped.\n\n':'')
-    +'Staffing rules are not touched.')}))) return;
+    +(()=>{ const withRule=[...p.create,...p.update].filter(r=>r.dayRule&&r.dayRule.rule&&(p.create.includes(r)||r.addRule));
+            const byHand=[...p.create,...p.update].filter(r=>r.dayRule&&r.dayRule.hand);
+            return (withRule.length?'STAFFING RULES from their notes: '+withRule.map(r=>r.label+' ('+ruleText(r.dayRule.rule)+')').join(', ')+'\n\n':'No staffing rules are added.\n\n')
+              +(byHand.length?'Set staffing by hand (the note is not a rule this page can hold): '+byHand.map(r=>r.label+' ('+r.note+')').join(', '):''); })())}))) return;
   const patch={};
   let order=Math.max(0,...Object.values(catalog.shifts||{}).map(x=>x.order??0));
   for(const r of p.create){
@@ -6250,6 +6371,7 @@ window.applyPaste=async function(){
     const famCol=r.family?((catalog.families&&catalog.families[r.family]&&catalog.families[r.family].color)||PALETTE[0]):PALETTE[0];
     patch['shifts.'+r.id]={label:r.label,kind:'day',color:famCol,family:r.family||'',role:r.role||'',order,
       capacity:r.capacity||1,start:r.start||'',end:r.end||'',timesProvisional:false,site:r.site||''};
+    if(r.dayRule&&r.dayRule.rule) patch['shifts.'+r.id].demand=[r.dayRule.rule];   // [159 · §600]
   }
   for(const r of p.update){
     patch['shifts.'+r.id+'.start']=r.after.start;
@@ -6263,6 +6385,7 @@ window.applyPaste=async function(){
     }
     if(r.after.role!==r.before.role) patch['shifts.'+r.id+'.role']=r.after.role;
     if(r.after.capacity!==r.before.capacity) patch['shifts.'+r.id+'.capacity']=r.after.capacity;
+    if(r.addRule) patch['shifts.'+r.id+'.demand']=[r.dayRule.rule];   // [159 · §600] only where it had none
   }
   try{
     await mergeFields(catalogRef,patch);
