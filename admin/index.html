@@ -13,7 +13,7 @@
   // ever, per browser tab — see index.html's matching comment for why this
   // guard exists (it fixes a real reload-loop incident on the user site).
   var PAGE = 'admin';
-  var BUILD = 157;    // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 158;    // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('../versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -330,6 +330,24 @@ th.eg-lab.colhi .eg-labtxt{color:var(--blue)}
 .tbgroup{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}   /* [144 · V-6] a toolbar switch wraps as one */
 .fitcard{display:inline-block;max-width:100%;min-width:min(100%,480px);box-sizing:border-box}   /* [144 · V-10] a card no wider than its table */
 .mcard{position:relative}   /* [144 · V-5] anchors the ✕ */
+/* [158 · §594] #schedDlg is the Vacation Auction admin's confirmation box (.cmodal / .cmodal-box): the darker backdrop,
+   a 480px card (its card carries .cmodal-box, so the page's look sheet rounds and shades it exactly as the auction's), a
+   16px title, 13px words, Cancel to the left of the button that names the action.
+   It is never taller than the screen: the title and the button row stay put and only the words between them scroll. */
+#schedDlg{background:rgba(31,35,41,.65);z-index:2000;padding:24px}
+#schedDlg .mcard{max-width:480px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px)}
+#schedDlgTitle{flex:none;font-size:16px;font-weight:700;color:var(--t1);margin-bottom:12px}
+#schedDlgBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;font-size:13px;color:var(--t2);line-height:1.55}
+#schedDlgBody:empty{display:none}
+#schedDlgBody>:first-child{margin-top:0!important}
+#schedDlgBody>:last-child{margin-bottom:0!important}
+#schedDlgBody .mdlg-input{margin-top:10px}
+#schedDlgBody .mdlg-input .inp{width:100%}
+.mdlg-btns{flex:none;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+/* [158 · rule 36] Every other pop-up's card scrolls as one piece; its button row (.mbtns) sticks to the card's bottom edge,
+   so the way out is always on screen. -24px is the card's own padding: the row sits flush with the card's edge. */
+.modal .mcard{overscroll-behavior:contain}
+.modal .mcard>.mbtns{position:sticky;bottom:-24px;z-index:2;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;background:var(--s1);margin:4px -24px -24px;padding:12px 24px 24px}
 /* [132 · RA-6 V-1 / V-14] THE SCHEDULE GRID SCROLLS INSIDE ITS OWN BOX.
    `.gridwrap` was overflow:visible, so a 31-day month pushed the DOCUMENT sideways — the
    sidebar, the page title and the month toolbar scrolled away with it and the header read
@@ -458,9 +476,43 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
   .psheet-t{font-size:10.5px}
   .psheet-no{height:30px}
 }
+/* [158 · build 1] THE FOLDING MENU (owner: "I want the menu on the left to be collapsable just like the vacation site").
+   The vacation admin's grouped menu (its build 396, the look approved on his phone): each heading is a button that opens its
+   group and closes the others; the open group's heading is shaded; the pages inside are indented with a guide line on their
+   left, the page on screen bold with a dark guide line. The heading text keeps the class nav-section so the suites that read
+   the headings in order still find them; the rules below give it the heading button's look. */
+.nav-head{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:calc(100% - 20px);margin:6px 10px 2px;padding:8px 12px;border-radius:12px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--rd-ink,#1f2329);cursor:pointer}
+:root nav .nav-head .nav-section{padding:0;font-size:inherit;letter-spacing:inherit;text-transform:inherit;font-weight:800!important;color:inherit!important}
+.nav-grp{border-top:1px solid var(--rd-line,#e2ddd1);margin-top:4px;padding-top:2px}
+.nav-grp.open .nav-head{background:var(--rd-tint,#eeebe2)}
+.nav-head:hover{background:var(--rd-tint,#eeebe2)}
+.nav-head:focus-visible{outline:2px solid var(--rd-ink,#1f2329)}
+.nav-grp .nav-items{display:none}
+.nav-grp.open .nav-items{display:block}
+.nav-chev{transition:transform .15s}
+.nav-grp.open .nav-chev{transform:rotate(90deg)}
+:root nav .nav-items a{margin:1px 10px 1px 34px;padding:6px 12px;font-size:13px;font-weight:500;border-left:2px solid var(--rd-line2,#cbc4b5)!important;border-radius:0 12px 12px 0}
+:root nav .nav-items a.on{font-weight:800;border-left-color:var(--rd-ink,#1f2329)!important}
+/* [158 · build 1] THE PHONE MENU - the vacation admin's: at 900 px wide or less the sidebar hides behind the menu button at
+   the top left, slides in over the page with a dim backdrop, and closes when a page is chosen or the backdrop is tapped;
+   the page takes the full width. */
+#navToggle{display:none;position:fixed;top:12px;left:12px;z-index:60;width:44px;height:44px;border:1px solid var(--b2);border-radius:11px;background:var(--s1);color:var(--t1);font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(31,35,41,.15)}
+#navOverlay{display:none;position:fixed;inset:0;background:rgba(31,35,41,.45);z-index:50}
+:root #navToggle{border:0;border-radius:14px;background:var(--rd-surface,#ffffff);color:var(--rd-ink,#1f2329);box-shadow:0 1px 2px rgba(31,35,41,.09),0 6px 16px -6px rgba(31,35,41,.18)}
+@media (max-width:900px){
+  #navToggle{display:flex;align-items:center;justify-content:center}
+  body>nav{position:fixed;top:0;left:0;height:100vh;width:260px;z-index:55;transform:translateX(-100%);transition:transform .25s ease;box-shadow:0 0 40px rgba(31,35,41,.3);overflow-y:auto}
+  body>nav.open{transform:translateX(0)}
+  body>nav .brand{padding-left:68px;padding-top:12px;min-height:44px}   /* [158] clear of the ☰ button */
+  #navOverlay.open{display:block}
+  .content{padding:64px 16px 40px}
+}
+@media print{#navToggle,#navOverlay{display:none!important}}
 </style>
 </head>
 <body>
+<button type="button" id="navToggle" onclick="toggleNav()" aria-label="Menu">☰</button>
+<div id="navOverlay" onclick="toggleNav()"></div>
 <nav>
   <div class="brand">SCHEDULER ADMIN</div>
   <!-- [146 · RA-6 §7b "cut the top-level list"] Five groups in the order the month is worked — the
@@ -470,20 +522,26 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
        sat under Admin beside the Audit Log) was a list, not a structure. Every panel id, handler
        and page is unchanged — only the sidebar's order and headings moved. The Engine keeps its
        own entry (§123 ②). -->
-  <div class="nav-section">Schedule</div>
+  <!-- [158 · build 1] The groups fold, the vacation admin's way: a heading opens its group and closes the others; the group
+       holding the page on screen opens by itself inside nav(), so every jump to a page shows where it is. Each link keeps its
+       exact onclick="nav('<id>',this)" form, and every panel id is unchanged. -->
+  <div class="nav-grp open"><button type="button" class="nav-head" aria-expanded="true" onclick="navGroup(this)"><span class="nav-section">Schedule</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a onclick="nav('dash',this)" class="on">Today</a>
   <a onclick="nav('grid',this)">Schedule Grid</a>
   <a onclick="nav('engine',this)">Engine</a>
   <a onclick="nav('print',this)">Print</a>
-  <div class="nav-section">Approvals</div>
+  </div></div>
+  <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Approvals</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a onclick="nav('requests',this)">Requests <span id="reqBadge" class="mono" style="font-size:10px;color:var(--red)"></span></a>
   <a onclick="nav('swaps',this)">Swaps <span id="swapBadge" class="mono" style="font-size:10px;color:var(--red)"></span></a>
   <a onclick="nav('open',this)">Open Shifts</a>
-  <div class="nav-section">Reporting</div>
+  </div></div>
+  <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Reporting</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a onclick="nav('reports',this)">Reports</a>
   <a onclick="nav('stats',this)">Stats</a>
   <a onclick="nav('coverage',this)">Coverage</a>
-  <div class="nav-section">Setup</div>
+  </div></div>
+  <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Setup</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a onclick="nav('catalog',this)">Shift Catalog</a>
   <a onclick="nav('families',this)">Shift Families</a>
   <a onclick="nav('elig',this)">Shift Eligibility</a>
@@ -492,11 +550,15 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
   <a onclick="nav('reqtypes',this)">Request Types</a>
   <a onclick="nav('groups',this)">Groups</a>
   <a onclick="nav('users',this)">Users</a>
-  <div class="nav-section">Records</div>
+  <a onclick="nav('wipe',this)">Reset Schedule</a>
+  </div></div>
+  <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Records</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a onclick="nav('audit',this)">Audit Log</a>
   <a onclick="nav('feeds',this)">Calendar Feeds</a>
-  <div class="nav-section">Other Systems</div>
+  </div></div>
+  <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Other Systems</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a href="https://anesthesia-kp.github.io/vacation/admin/" target="_blank" rel="noopener">Vacation Auction Admin →</a>
+  </div></div>
 </nav>
 
 <div class="content">
@@ -1345,7 +1407,7 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
     <div style="font-size:11.5px;color:var(--t2);margin-bottom:7px">A rule that quietly matches nothing looks exactly like a rule that works. This is the only way to see the difference.</div>
     <div id="dmPreview" style="display:flex;flex-wrap:wrap;gap:3px"></div>
     <div id="dmPreviewSum" style="font-size:11.5px;color:var(--t2);margin-top:8px"></div>
-    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+    <div class="mbtns">
       <button class="btn btn-primary" onclick="closeDemand()">Done</button>
     </div>
   </div>
@@ -1371,24 +1433,41 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
     </div>
     <label style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="cmOff" onchange="cmToggleOff()"> Day off</label>
     <div id="cmWarn" style="display:none;background:#fbf3d9;border:1px solid #f3df97;color:#4a4f5a;border-radius:8px;padding:8px 10px;font-size:12px;margin-top:10px"></div>
-    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+    <div class="mbtns">
       <button class="btn btn-danger" onclick="cmClearAll()">Remove everything</button>
       <button class="btn btn-primary" onclick="closeCellModal()">Done</button>
     </div>
   </div>
 </div>
 
-<!-- [147 · RA-6 §7b] THE IN-PAGE CONFIRMATION. The three highest-stakes clicks on the site — Apply,
-     Publish, Add the standard request types — asked their question through the browser's native
-     confirm(), which cannot be styled, cannot show a LIST, and looks like an alert from somewhere
-     else. schedConfirm() opens this instead and resolves true/false; every other confirm() on the
-     page is unchanged. Escape and the backdrop answer "no"; the first button takes focus. -->
+<!-- [158 · build 1] WIPE THE SCHEDULE (owner: "I want to be able to wipe the schedule entirely with similar mandate for typing
+     reset. This wipe button MUST NOT change anything on the vacation site. This is the most important thing."). The markup sits
+     here; the script at the end of the page moves it into the page column beside the other pages. The promise is kept in code:
+     _wipePathsCheck refuses any path outside dailysched/ and dailysched/adminAccess itself. -->
+<div class="panel" id="panel-wipe">
+  <div class="page-title" style="font-size:16px;margin-bottom:12px">Reset the schedule</div>
+  <div class="card" style="border:1px solid #d6c7c4;background:#efe9e8;color:#4a1911;margin-bottom:12px"><div style="font-size:13px;line-height:1.55"><b>For testing only.</b> A schedule is built up over time and is almost never reset.</div></div>
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="resetFold()"><span id="resetFoldArrow" style="font-size:12px;font-weight:700;color:var(--t2)">&#9656; Show</span><span style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">What it removes</span></div>
+    <div id="resetFoldBody" style="display:none;margin-top:12px">
+    <div style="font-size:13px;line-height:1.55">Removes everything on the schedule site: every shift, every assignment and every group, and also families, holidays, eligibility, quotas, rules, request types, FTE, requests, swaps, open shifts, the change feed, the audit log and calendar links.</div>
+    <div style="font-size:13px;line-height:1.55;margin-top:8px"><b>Nothing on the vacation sites changes.</b> The schedule admin list stays, so you can still sign in.</div>
+    <button type="button" class="btn btn-danger" id="wipeBtn" style="margin-top:14px;background:#5c1f15;border-color:#5c1f15;color:#ffffff" onclick="wipeStart()">Reset the schedule…</button>
+    </div>
+  </div>
+</div>
+
+<!-- [158 · §594] THE PAGE'S ONE BOX for every question, notice and typed answer on this page, in the look and
+     behaviour of the Vacation Auction admin's confirmation box (#confirmModal): a title, the words, and a button
+     row with Cancel to the left of a button that names the action (red when it removes, deletes or clears).
+     schedConfirm() opens it. Escape and the backdrop answer "no" (a one-button box: they close it). The first
+     button takes focus (the text field, when there is one). -->
 <div class="modal" id="schedDlg" role="dialog" aria-modal="true" aria-labelledby="schedDlgTitle" onclick="if(event.target===this) schedDlgAnswer(false)">
-  <div class="mcard" style="max-width:560px">
-    <div style="font-weight:800;font-size:15px;margin-bottom:8px" id="schedDlgTitle"></div>
-    <div id="schedDlgBody" style="font-size:13px;line-height:1.55;color:var(--t1);max-height:60vh;overflow:auto"></div>
-    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
-      <button class="btn" id="schedDlgCancel" onclick="schedDlgAnswer(false)">Go back</button>
+  <div class="mcard cmodal-box">
+    <div id="schedDlgTitle"></div>
+    <div id="schedDlgBody"></div>
+    <div class="mdlg-btns">
+      <button class="btn" id="schedDlgCancel" onclick="schedDlgAnswer(false)">Cancel</button>
       <button class="btn btn-primary" id="schedDlgOk" onclick="schedDlgAnswer(true)">Yes</button>
     </div>
   </div>
@@ -2405,10 +2484,17 @@ window.vacationDaysFromProbe=vacationDaysFrom;
 
 // ── Navigation ──
 window.nav=function(id,el){
+  // [158 · build 1] On a phone, choosing a page closes the slide-in menu.
+  { const _nv=document.querySelector('body>nav'); if(_nv&&_nv.classList.contains('open')&&typeof toggleNav==='function') toggleNav(); }
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
   document.getElementById('panel-'+id).classList.add('on');
   document.querySelectorAll('nav a').forEach(a=>a.classList.remove('on'));
   if(el) el.classList.add('on');
+  // [158 · build 1] The page's own menu link: marked when the caller passed none, and its group opened (the others close) -
+  // every jump to a page comes through here, nav('grid') from code included.
+  try{ const _lk=[...document.querySelectorAll('nav a[onclick]')].find(a=>a.getAttribute('onclick')==="nav('"+id+"',this)"); if(_lk&&!el) _lk.classList.add('on'); const _g=_lk?_lk.closest('.nav-grp'):null; if(_g&&typeof _navOpenGroup==='function') _navOpenGroup(_g); }catch(_){}
+  // [158 · build 1] Every page opens at its top (owner: "When I click a new menu item, page also needs to auto-scroll to the top.").
+  if(typeof _navScrollTop==='function') _navScrollTop();
   // [97 · §104] The ONE thing that resets on navigation. Sections stay as he left them, but an
   // eligibility row does not: "it then stays open until closed intentionally or when page
   // navigates to other section." The difference is scale — there are a handful of sections and
@@ -2533,7 +2619,8 @@ function renderLegacyBanner(){
 window.convertThisMonth=async function(){
   const ym=curYM, [y,m]=ym.split('-').map(Number);
   const busy=document.getElementById('legacyBusy');
-  if(!confirm('Convert '+MS[m-1]+' '+y+' to the new storage format?\n\nEvery assignment is copied to one record per day, in a single step — all of it or none of it. The old record is KEPT as a backup and nothing is deleted.')) return;
+  if(!(await schedConfirm({title:'Convert '+MS[m-1]+' '+y+' to the new storage format?', ok:'Convert',
+    html:dlgText('Every assignment is copied to one record per day, in a single step — all of it or none of it. The old record is KEPT as a backup and nothing is deleted.')}))) return;
   if(busy) busy.textContent='Converting…';
   try{
     const n=await convertMonth(ym);
@@ -2558,8 +2645,10 @@ window.convertAllMonths=async function(){
   const busy=document.getElementById('legacyBusy');
   if(busy) busy.textContent='Looking through '+from+'–'+to+'…';
   const bad=await legacyAmong(yms);
-  if(!bad.length){ if(busy) busy.textContent=''; alert('Nothing to convert.\n\nEvery month from January '+from+' to December '+to+' is already in the new format.\n\n(Months outside that range are not searched — Firestore cannot list them from here. Open one and use the button on its banner.)'); return; }
-  if(!confirm('Convert '+bad.length+' month'+(bad.length===1?'':'s')+' to the new format?\n\n'+bad.join(', ')+'\n\nEach one is copied in a single step and its old record is kept as a backup. Nothing is deleted.\n\nOnly '+from+'–'+to+' was searched.')){ if(busy) busy.textContent=''; return; }
+  if(!bad.length){ if(busy) busy.textContent=''; await schedConfirm({title:'Nothing to convert.', ok:'Close', okOnly:true,
+    html:dlgText('Every month from January '+from+' to December '+to+' is already in the new format.\n\n(Months outside that range are not searched — Firestore cannot list them from here. Open one and use the button on its banner.)')}); return; }
+  if(!(await schedConfirm({title:'Convert '+bad.length+' month'+(bad.length===1?'':'s')+' to the new format?', ok:'Convert',
+    html:dlgText(bad.join(', ')+'\n\nEach one is copied in a single step and its old record is kept as a backup. Nothing is deleted.\n\nOnly '+from+'–'+to+' was searched.')}))){ if(busy) busy.textContent=''; return; }
   const done=[], failed=[];
   for(const ym of bad){
     if(busy) busy.textContent='Converting '+ym+'…';
@@ -2567,7 +2656,8 @@ window.convertAllMonths=async function(){
   }
   if(busy) busy.textContent='';
   auditLog('month.convertAll','Converted '+done.length+' month(s) to per-day storage: '+(done.join(', ')||'none')+(failed.length?' — FAILED: '+failed.join(', '):''));
-  alert('Converted '+done.length+' of '+bad.length+' month(s).'+(done.length?'\n\n'+done.join(', '):'')+(failed.length?'\n\nThese failed and were left EXACTLY as they were — nothing was half-written:\n'+failed.join('\n'):''));
+  await schedConfirm({title:'Converted '+done.length+' of '+bad.length+' month(s).', ok:'Close', okOnly:true,
+    html:dlgText((done.length?'\n\n'+done.join(', '):'')+(failed.length?'\n\nThese failed and were left EXACTLY as they were — nothing was half-written:\n'+failed.join('\n'):''))});
 };
 window.moveMonth=function(dir){ const [y,m]=curYM.split('-').map(Number); setMonth(ymKey(new Date(y,m-1+dir,1))); };
 window.moveYear=function(dir){ const [y,m]=curYM.split('-').map(Number); setMonth(ymKey(new Date(y+dir,m-1,1))); };
@@ -2942,27 +3032,9 @@ function renderCellModal(){
 }
 window.closeCellModal=function(){ document.getElementById('cellModal').classList.remove('on'); cellSel=null; };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.getElementById('cellModal').classList.contains('on')) closeCellModal(); });   // [144 · V-5]
-// [147 · RA-6 §7b] schedConfirm({title, html, ok, cancel, danger}) → Promise<boolean>. One at a time;
-// a second call while one is open answers the first "no" so nothing is ever left hanging.
-let _dlgResolve=null;
-function schedConfirm(o){
-  o=o||{};
-  if(_dlgResolve){ const r=_dlgResolve; _dlgResolve=null; r(false); }
-  const dlg=document.getElementById('schedDlg'); if(!dlg) return Promise.resolve(false);
-  document.getElementById('schedDlgTitle').textContent=o.title||'Are you sure?';
-  document.getElementById('schedDlgBody').innerHTML=o.html||'';
-  const ok=document.getElementById('schedDlgOk'), cancel=document.getElementById('schedDlgCancel');
-  ok.textContent=o.ok||'Yes'; cancel.textContent=o.cancel||'Go back';
-  ok.className='btn '+(o.danger?'btn-danger':'btn-primary');
-  dlg.classList.add('on');
-  return new Promise(res=>{ _dlgResolve=res; setTimeout(()=>{ try{ ok.focus(); }catch(_){} },0); });
-}
-window.schedDlgAnswer=function(v){ const dlg=document.getElementById('schedDlg'); if(dlg) dlg.classList.remove('on'); const r=_dlgResolve; _dlgResolve=null; if(r) r(!!v); };
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&_dlgResolve) schedDlgAnswer(false); });
-window.schedDlgOpenProbe=()=>!!_dlgResolve;
-// text with newlines → paragraphs and bullet lists, escaped
+// text with newlines → paragraphs and bullet lists, escaped. Blank lines at either end are dropped.
 function dlgText(t){
-  const lines=String(t||'').split('\n'); let out='', inList=false;
+  const lines=String(t||'').replace(/^(?:[ \t]*\n)+/,'').replace(/(?:\n[ \t]*)+$/,'').split('\n'); let out='', inList=false;
   for(const l of lines){
     const isB=/^\s*[•·\-–]\s+/.test(l);
     if(isB&&!inList){ out+='<ul style="margin:4px 0 4px 18px;padding:0">'; inList=true; }
@@ -2974,6 +3046,90 @@ function dlgText(t){
   if(inList) out+='</ul>';
   return out;
 }
+// [158 · §594] THE PAGE'S ONE BOX — every question, notice and typed answer on this page opens in #schedDlg, in the
+// look of the Vacation Auction admin's confirmation box. The browser's own confirm(), alert() and prompt() are not used.
+//   schedConfirm({title, html, ok, cancel, danger, okOnly, input, check}) → Promise
+//   · resolves true (OK) or false (Cancel, Escape, the backdrop)
+//   · okOnly: one button (its text = ok, "Close" when not given); Escape and the backdrop close it and it resolves true
+//   · input: {placeholder, value} puts one text field under the words; Enter presses OK; OK resolves the typed text
+//     (Cancel still resolves false)
+//   · check(value): runs when OK is pressed (value = the typed text, or true); false keeps the box open and OK does nothing
+//   · danger: the OK button is red (the action removes, deletes or clears)
+// One box at a time: a second call answers the first false, so nothing is ever left hanging.
+let _dlgResolve=null, _dlgOpt=null;
+function schedConfirm(o){
+  o=o||{};
+  if(_dlgResolve){ const r=_dlgResolve; _dlgResolve=null; _dlgOpt=null; r(false); }
+  const dlg=document.getElementById('schedDlg'); if(!dlg) return Promise.resolve(false);
+  document.getElementById('schedDlgTitle').textContent=o.title||'Are you sure?';
+  const body=document.getElementById('schedDlgBody');
+  body.innerHTML=o.html||'';
+  let inp=null;
+  if(o.input){
+    const w=document.createElement('div'); w.className='mdlg-input';
+    inp=document.createElement('input'); inp.type='text'; inp.className='inp'; inp.id='schedDlgInput';
+    inp.placeholder=String(o.input.placeholder||''); inp.value=o.input.value==null?'':String(o.input.value);
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); schedDlgAnswer(true); } });
+    w.appendChild(inp); body.appendChild(w);
+  }
+  const ok=document.getElementById('schedDlgOk'), cancel=document.getElementById('schedDlgCancel');
+  ok.textContent=o.ok||(o.okOnly?'Close':'Yes'); cancel.textContent=o.cancel||'Cancel';
+  cancel.style.display=o.okOnly?'none':'';
+  ok.className='btn '+(o.danger?'btn-danger':'btn-primary');
+  _dlgOpt={okOnly:!!o.okOnly, input:!!o.input, check:(typeof o.check==='function')?o.check:null};
+  dlg.classList.add('on');
+  body.scrollTop=0;   // rule 36: every box opens at its top (after "on" — a hidden box ignores it)
+  return new Promise(res=>{ _dlgResolve=res; setTimeout(()=>{ try{ if(inp){ inp.focus(); inp.select(); } else ok.focus(); }catch(_){} },0); });
+}
+window.schedDlgAnswer=function(v){
+  const o=_dlgOpt||{};
+  let val=!!v;
+  if(v&&o.input){ const inp=document.getElementById('schedDlgInput'); val=inp?String(inp.value):''; }
+  if(v&&o.check){ let pass; try{ pass=o.check(o.input?val:true); }catch(_){ pass=false; } if(pass===false) return; }
+  if(!v&&o.okOnly) val=true;
+  const dlg=document.getElementById('schedDlg'); if(dlg) dlg.classList.remove('on');
+  const r=_dlgResolve; _dlgResolve=null; _dlgOpt=null; if(r) r(val);
+};
+// Escape answers the box and nothing under it: a box opened over the cell editor must not close the editor too.
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&_dlgResolve){ e.stopImmediatePropagation(); schedDlgAnswer(false); } },true);
+window.schedDlgOpenProbe=()=>!!_dlgResolve;
+// [158 · rule 36] EVERY POP-UP ON THIS PAGE (#schedDlg, #cellModal, #demandModal — any .modal): it opens scrolled to its
+// top; its button row is pinned to its bottom (CSS: .mdlg-btns, .mbtns); and while any is open the page behind cannot
+// scroll — it is pinned where it is and put back at exactly that point when the last one closes. This is the Vacation
+// Auction admin's _pgLockSync / _pgLock / _pgPin, in small. Only the page's own overflow is set (the body's would make it
+// a scroll box). ONE watcher calls _pgLockSync on every change; it acts only when the answer changes.
+let _pgPinY=null, _pgOn=null;
+function _pgAnyBox(){ try{ return !!document.querySelector('.modal.on'); }catch(_){ return false; } }
+function _mTop(m){ try{ m.querySelectorAll('.mcard,#schedDlgBody').forEach(e=>{ e.scrollTop=0; }); }catch(_){} }
+function _pgLockSync(){ const on=_pgAnyBox(); if(on===_pgOn) return; _pgOn=on; _pgLock(on); }
+function _pgLock(on){
+  try{ document.documentElement.style.overflow=on?'hidden':''; }catch(_){}
+  try{ if(on) _pgPin(); else _pgUnpin(); }catch(_){}
+}
+function _pgPin(){
+  if(_pgPinY!==null) return; // already pinned (one box led to another)
+  const b=document.body, st=b.style, y=window.scrollY||window.pageYOffset||0, want=b.getBoundingClientRect().top;
+  _pgPinY=y;
+  st.position='fixed'; st.left='0'; st.right='0';
+  // where the page sits for a given top: measured, not worked out, so any zoom of the page is allowed for
+  st.top='0px'; const r0=b.getBoundingClientRect().top; st.top='-100px'; const r1=b.getBoundingClientRect().top;
+  const k=(r0-r1)/100||1; st.top=((want-r0)/k)+'px';
+}
+function _pgUnpin(){
+  if(_pgPinY===null) return;
+  const y=_pgPinY, st=document.body.style; _pgPinY=null;
+  st.position=''; st.top=''; st.left=''; st.right='';
+  try{ window.scrollTo({top:y,left:0,behavior:'instant'}); }catch(_){ window.scrollTo(0,y); }
+}
+function _pgWatch(recs){
+  // a box that has just gained "on" starts at its top (the cell editor and the staffing-rules box scroll as one card)
+  for(const r of recs||[]){ const t=r.target;
+    if(r.type==='attributes'&&t&&t.classList&&t.classList.contains('modal')&&t.classList.contains('on')&&!/(^|\s)on(\s|$)/.test(r.oldValue||'')) _mTop(t); }
+  _pgLockSync();
+}
+try{ new MutationObserver(_pgWatch).observe(document.body,{subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:['class']}); }catch(_){}
+try{ window.addEventListener('resize',_pgLockSync,{passive:true}); }catch(_){}
+_pgLockSync();
 // Live conflict check shown inside the modal, re-run on every field change —
 // this is the "flag it before Save" warning: on approved vacation, or a
 // contradictory Day off + shift combo. It doesn't block anything by itself;
@@ -3243,13 +3399,14 @@ function cmConflicts(addId){
 }
 window.cmAddShift=async function(){
   if(!cellSel) return;
+  if(monthLockRefuse()) return;   // [158 · PLAN §2] one right message, never a wrong second one
   const {u,dd}=cellSel;
   const id=document.getElementById('cmAdd').value; if(!id) return;
   const lbl=catalog.shifts?.[id]?.label||id, dateLabel=curYM+'-'+dd;
   const conflicts=cmConflicts(id);
-  if(!confirm('Add '+lbl+' to '+displayName(u)+' on '+dateLabel+'?'
-    +(conflicts.length?'\n\n'+conflicts.join('\n').replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\uFE0E\uFE0F\u200D]*\s?/gu,'')+'\n\nYou can do this anyway — nothing is blocked. The override will be recorded.':'')
-    +'\n\nNothing already on this day will be removed.')) return;
+  if(!(await schedConfirm({title:'Add '+lbl+' to '+displayName(u)+' on '+dateLabel+'?', ok:'Add',
+    html:dlgText((conflicts.length?'\n\n'+conflicts.join('\n').replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\uFE0E\uFE0F\u200D]*\s?/gu,'')+'\n\nYou can do this anyway — nothing is blocked. The override will be recorded.':'')
+    +'\n\nNothing already on this day will be removed.')}))) return;
   try{
     const r=await window.addCellShift(curYM,dd,u,id,'manual');
     if(!r){ schedToast(displayName(u)+' already holds '+lbl+' that day','err'); return; }
@@ -3260,9 +3417,11 @@ window.cmAddShift=async function(){
 };
 window.cmRemoveShift=async function(id){
   if(!cellSel) return;
+  if(monthLockRefuse()) return;   // [158 · PLAN §2] one right message, never a wrong second one
   const {u,dd}=cellSel;
   const lbl=catalog.shifts?.[id]?.label||id, dateLabel=curYM+'-'+dd;
-  if(!confirm('Take '+lbl+' off '+displayName(u)+' on '+dateLabel+'?\n\nOnly this shift is removed. Anything else on this day stays.')) return;
+  if(!(await schedConfirm({title:'Take '+lbl+' off '+displayName(u)+' on '+dateLabel+'?', ok:'Take off', danger:true,
+    html:dlgText('Only this shift is removed. Anything else on this day stays.')}))) return;
   try{
     const r=await window.removeCellShift(curYM,dd,u,id);
     if(!r){ schedToast(displayName(u)+' does not hold '+lbl+' that day','err'); return; }
@@ -3275,8 +3434,8 @@ window.cmToggleOff=async function(){
   const {u,dd}=cellSel;
   const want=document.getElementById('cmOff').checked;
   const held=shiftsOf(cellOf(u,dd)).map(x=>catalog.shifts?.[x]?.label||x);
-  if(want && held.length && !confirm('Mark '+displayName(u)+' off on '+curYM+'-'+dd+'?\n\n'
-    +'They still hold '+held.join(' and ')+'. Marking them off does NOT remove those — remove them yourself if that is what you mean.')){
+  if(want && held.length && !(await schedConfirm({title:'Mark '+displayName(u)+' off on '+curYM+'-'+dd+'?', ok:'Mark off',
+    html:dlgText('They still hold '+held.join(' and ')+'. Marking them off does NOT remove those — remove them yourself if that is what you mean.')}))){
     document.getElementById('cmOff').checked=false; return;
   }
   try{
@@ -3290,9 +3449,9 @@ window.cmClearAll=async function(){
   if(monthLockRefuse()) return;
   const {u,dd}=cellSel;
   const held=shiftsOf(cellOf(u,dd)).map(x=>catalog.shifts?.[x]?.label||x);
-  if(!confirm('Remove everything for '+displayName(u)+' on '+curYM+'-'+dd+'?\n\n'
-    +(held.length?'This removes: '+held.join(', ')+'\n\n':'There are no shifts to remove.\n\n')
-    +'The day-off flag is cleared too.')) return;
+  if(!(await schedConfirm({title:'Remove everything for '+displayName(u)+' on '+curYM+'-'+dd+'?', ok:'Remove everything', danger:true,
+    html:dlgText((held.length?'This removes: '+held.join(', ')+'\n\n':'There are no shifts to remove.\n\n')
+    +'The day-off flag is cleared too.')}))) return;
   try{
     await window.clearCell(curYM,dd,u);   // [136 · D-4] transactional, and it emits the feed entry
     auditLog('cell.clear','Cleared '+displayName(u)+'’s whole day on '+curYM+'-'+dd+(held.length?' — removed '+held.join(', '):''));
@@ -3777,7 +3936,8 @@ window.publishMonth=async function(){
 window.unpublishMonth=async function(){
   if(!curYM) return;
   const [y,m]=curYM.split('-').map(Number); const nm=MS[m-1]+' '+y;
-  if(!confirm('Return '+nm+' to DRAFT?\n\nStaff will stop seeing this month until you publish it again. Nothing on it is removed.')) return;
+  if(!(await schedConfirm({title:'Return '+nm+' to DRAFT?', ok:'Return to draft',
+    html:dlgText('Staff will stop seeing this month until you publish it again. Nothing on it is removed.')}))) return;
   await mergeFields(monthRef(curYM),{published:false});
   auditLog('month.unpublish','Returned '+nm+' to draft');
   { // [143 · D-9] the mirror of publish: everyone who holds anything in it is told it went back to draft
@@ -3860,11 +4020,11 @@ window.autoPopulate=async function(){
   const [y,m]=curYM.split('-').map(Number);
   const _anyDemand=anyDemandConfigured();
   // [78 · defect 5] The dialog says what the button will actually do.
-  if(!confirm('Auto-populate '+MS[m-1]+' '+y+'?\n\n'
-    +(_anyDemand
+  if(!(await schedConfirm({title:'Auto-populate '+MS[m-1]+' '+y+'?', ok:'Auto-populate',
+    html:dlgText((_anyDemand
       ? 'Fills what the STAFFING RULES ask for on each day, using eligibility + even call distribution. A shift with no rule for a day is not asked for and is left empty (§9).'
       : 'No shift has staffing rules yet, so this falls back to filling every shift every day, to shift capacity. Set staffing rules in the Shift Catalog to control which days are actually asked for.')
-    +'\n\nEach shift is ADDED to whatever the cell already holds at the moment it is written — an existing assignment is kept and nothing is removed. Anyone marked OFF by the time it writes is skipped for that day and named in the report. Users see changes immediately.')) return;
+    +'\n\nEach shift is ADDED to whatever the cell already holds at the moment it is written — an existing assignment is kept and nothing is removed. Anyone marked OFF by the time it writes is skipped for that day and named in the report. Users see changes immediately.')}))) return;
   // [127 · E-11 · N-5] The same failure handling as Apply: nothing about a failed or partial run
   // is silent, and the days that landed are audited and fed to the people they touched.
   let plan=null,res=null;
@@ -3873,7 +4033,8 @@ window.autoPopulate=async function(){
     const msg=(e&&(e.message||e.code))||'unknown error';
     auditLog('autopopulate.failed','Auto-populate of '+MS[m-1]+' '+y+' FAILED before any day was written: '+msg);
     schedToast('Auto-populate FAILED — '+msg,'err');
-    alert('Auto-populate FAILED — '+msg+'\n\nNothing was written. Check the Schedule Grid before running it again.');
+    await schedConfirm({title:'Auto-populate FAILED — '+msg, ok:'Close', okOnly:true,
+      html:dlgText('Nothing was written. Check the Schedule Grid before running it again.')});
     return;
   }
   const {quotaFilled,notAsked,unfillable,declined,quotaConflicts}=plan;
@@ -3882,15 +4043,17 @@ window.autoPopulate=async function(){
   if(!res.ok) schedToast('Auto-populate STOPPED on '+curYM+'-'+res.failedOn+' — '+res.error+' '+res.days+' of '+res.total+' days were written and are in the schedule.','err');
   else if(skips.length) schedToast('Auto-populate complete — '+res.assignments+' assignments made. '+skips.length+' skipped — marked off since preview.','ok');
   // [78] Say what was SKIPPED as well as what was filled.
-  alert((res.ok?'Auto-populate complete — '+res.assignments+' assignments made.'
-                :'Auto-populate STOPPED — '+res.assignments+' assignments made across '+res.days+' of '+res.total+' days, then '+curYM+'-'+res.failedOn+' failed: '+res.error+'\nThe days already written are in the schedule; run it again once the failure is fixed.')
+  await schedConfirm({ok:'Close', okOnly:true,
+    title:(res.ok?'Auto-populate complete — '+res.assignments+' assignments made.'
+                 :'Auto-populate STOPPED — '+res.assignments+' assignments made across '+res.days+' of '+res.total+' days, then '+curYM+'-'+res.failedOn+' failed: '+res.error),
+    html:dlgText((res.ok?'':'The days already written are in the schedule; run it again once the failure is fixed.')
     +(skips.length?'\n\n'+skips.length+' skipped — marked off since preview. Their day off stands:\n'+skips.slice(0,15).map(skipLine).join('\n')+(skips.length>15?'\n…and '+(skips.length-15)+' more':''):'')
     +(quotaFilled?'\n\n'+quotaFilled+' of them were placed to meet QUOTA totals, on top of the shifts’ own minimums.':'')
     +(notAsked?'\n\n'+notAsked+' shift-day(s) were not asked for by any staffing rule and were left empty (§9).':'')
     +(declined.length?'\n\nStopped by a rule (nobody eligible could take these without breaking one):\n'+declined.slice(0,15).join('\n')+(declined.length>15?'\n…and '+(declined.length-15)+' more':''):'')
     +(unfillable.length?'\n\nCould not fill (no eligible user):\n'+unfillable.slice(0,15).join('\n')+(unfillable.length>15?'\n…and '+(unfillable.length-15)+' more':''):'')
     +(overCeiling.length?'\n\nOVER THE CEILING — more people on a shift than that shift asks for:\n'+overCeiling.slice(0,15).join('\n')+(overCeiling.length>15?'\n…and '+(overCeiling.length-15)+' more':''):'')
-    +(quotaConflicts.length?'\n\nQUOTA CONFLICTS — left standing for you to resolve, nothing was removed:\n'+quotaConflicts.slice(0,15).join('\n')+(quotaConflicts.length>15?'\n…and '+(quotaConflicts.length-15)+' more':''):''));
+    +(quotaConflicts.length?'\n\nQUOTA CONFLICTS — left standing for you to resolve, nothing was removed:\n'+quotaConflicts.slice(0,15).join('\n')+(quotaConflicts.length>15?'\n…and '+(quotaConflicts.length-15)+' more':''):''))});
 };
 
 // ═══ [120 · §123 ④] ASSIGN BY HAND — one shift on one day, or several across a run of days,
@@ -3962,9 +4125,9 @@ window.manualApply=async function(){
   const pl=_manualPlan; if(!pl) return;
   const todo=pl.rows.filter(r=>!r.already), warned=todo.filter(r=>r.warn.length);
   if(!todo.length) return;
-  if(!confirm('Assign '+todo.length+' shift'+(todo.length===1?'':'s')+' to '+displayName(pl.u)+'?'
-    +(warned.length?'\n\n'+warned.length+' of them carry a warning:\n'+warned.slice(0,8).map(r=>r.dk+' '+r.label+' — '+r.warn.join(' · ').replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\uFE0E\uFE0F\u200D]*\s?/gu,'')).join('\n')+(warned.length>8?'\n…and '+(warned.length-8)+' more':'')+'\n\nYou can do this anyway — nothing is blocked. Each override will be recorded.':'')
-    +'\n\nNothing already on those days will be removed.')) return;
+  if(!(await schedConfirm({title:'Assign '+todo.length+' shift'+(todo.length===1?'':'s')+' to '+displayName(pl.u)+'?', ok:'Assign',
+    html:dlgText((warned.length?'\n\n'+warned.length+' of them carry a warning:\n'+warned.slice(0,8).map(r=>r.dk+' '+r.label+' — '+r.warn.join(' · ').replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\uFE0E\uFE0F\u200D]*\s?/gu,'')).join('\n')+(warned.length>8?'\n…and '+(warned.length-8)+' more':'')+'\n\nYou can do this anyway — nothing is blocked. Each override will be recorded.':'')
+    +'\n\nNothing already on those days will be removed.')}))) return;
   let done=0, skipped=0;
   for(const r of todo){
     try{
@@ -3988,9 +4151,10 @@ window.manualApply=async function(){
 window.autoPopulateYear=async function(){
   const year=curYM?Number(curYM.split('-')[0]):new Date().getFullYear();
   const _anyDemand=anyDemandConfigured();
-  if(!confirm('Auto-populate ALL 12 months of '+year+' (January–December)?\n\nRuns the same fill as Auto-Populate Month, one month at a time in order, keeping existing assignments and balancing call fairness across the whole year. '
+  if(!(await schedConfirm({title:'Auto-populate ALL 12 months of '+year+' (January–December)?', ok:'Auto-populate',
+    html:dlgText('Runs the same fill as Auto-Populate Month, one month at a time in order, keeping existing assignments and balancing call fairness across the whole year. '
     +(_anyDemand?'Only what the staffing rules ask for is filled (§9). ':'No shift has staffing rules yet, so every shift is filled every day to its capacity. ')
-    +'This can take a few seconds and writes to all 12 months.')) return;
+    +'This can take a few seconds and writes to all 12 months.')}))) return;
   const vac=vacationDays();
   const _cache={}; // ym -> days; updated as we fill each month so later rolling windows see this run's fresh fills
   const _pubCache={}; // [136 · D-5] ym -> published, read once with the month
@@ -4049,20 +4213,23 @@ window.autoPopulateYear=async function(){
   else auditLog('autopopulate.year','Auto-populated all of '+year+' — '+grandFilled+' assignments'+(grandQuota?' ('+grandQuota+' to meet quota totals)':'')+(grandUnfillable.length?', '+grandUnfillable.length+' unfillable':'')+(grandNotAsked?', '+grandNotAsked+' shift-days not asked for':'')+(grandConflicts.length?', '+grandConflicts.length+' quota conflict(s)':'')+ySkipTail);
   if(yearFail) schedToast('Auto-populate STOPPED on '+yearFail.ym+'-'+yearFail.dd+' — '+yearFail.error+' The months already written are in the schedule.','err');
   else if(grandSkipped.length) schedToast('Auto-populate year complete — '+grandFilled+' assignments made. '+grandSkipped.length+' skipped — marked off since preview.','ok');
-  alert((yearFail?'Auto-populate year STOPPED for '+year+' on '+yearFail.ym+'-'+yearFail.dd+': '+yearFail.error+'\nThe months already written stand; nothing after that day was attempted.'
-                 :'Auto-populate year complete for '+year+' — '+grandFilled+' assignments made across '+(12-skippedLegacy.length)+' of 12 months.')
+  await schedConfirm({ok:'Close', okOnly:true,
+    title:(yearFail?'Auto-populate year STOPPED for '+year+' on '+yearFail.ym+'-'+yearFail.dd+': '+yearFail.error
+                   :'Auto-populate year complete for '+year+' — '+grandFilled+' assignments made across '+(12-skippedLegacy.length)+' of 12 months.'),
+    html:dlgText((yearFail?'The months already written stand; nothing after that day was attempted.':'')
     +(grandSkipped.length?'\n\n'+grandSkipped.length+' skipped — marked off since preview. Their day off stands:\n'+grandSkipped.slice(0,10).map(skipLine).join('\n')+(grandSkipped.length>10?'\n…and '+(grandSkipped.length-10)+' more':''):'')
     // [59] Skipped months are named, not quietly passed over. "Complete" while four months
     // were never touched is the kind of true-sounding sentence that costs a day to unpick.
     +(grandQuota?'\n\n'+grandQuota+' of them were placed to meet QUOTA totals, on top of the shifts’ own minimums.':'')
     +(grandConflicts.length?'\n\nQUOTA CONFLICTS — left standing, nothing was removed:\n'+grandConflicts.slice(0,10).join('\n')+(grandConflicts.length>10?'\n…and '+(grandConflicts.length-10)+' more':''):'')
     +(grandNotAsked?'\n\n'+grandNotAsked+' shift-day(s) were not asked for by any staffing rule and were left empty (§9).':'')
-    +(skippedLegacy.length?'\n\nSKIPPED — still in the old storage format, nothing was written to '+(skippedLegacy.length>1?'these months':'this month')+':\n'+skippedLegacy.join(', ')+'\n\nOpen each one in Schedule and press Convert, then run this again.':'')+(grandUnfillable.length?'\n\nCould not fill (no eligible user) — '+grandUnfillable.length+' slot(s):\n'+grandUnfillable.slice(0,15).join('\n')+(grandUnfillable.length>15?'\n…and '+(grandUnfillable.length-15)+' more':''):''));
+    +(skippedLegacy.length?'\n\nSKIPPED — still in the old storage format, nothing was written to '+(skippedLegacy.length>1?'these months':'this month')+':\n'+skippedLegacy.join(', ')+'\n\nOpen each one in Schedule and press Convert, then run this again.':'')+(grandUnfillable.length?'\n\nCould not fill (no eligible user) — '+grandUnfillable.length+' slot(s):\n'+grandUnfillable.slice(0,15).join('\n')+(grandUnfillable.length>15?'\n…and '+(grandUnfillable.length-15)+' more':''):''))});
 };
 window.clearMonth=async function(){
   if(monthLockRefuse()) return;
   const [y,m]=curYM.split('-').map(Number);
-  if(!confirm('Clear ALL assignments for '+MS[m-1]+' '+y+'? Vacation weeks stay (they come from the auction). This cannot be undone.')) return;
+  if(!(await schedConfirm({title:'Clear ALL assignments for '+MS[m-1]+' '+y+'?', ok:'Clear month', danger:true,
+    html:dlgText('Vacation weeks stay (they come from the auction). This cannot be undone.')}))) return;
   // [59] Clearing is now DELETING the day documents, not blanking one field. The v2
   // marker is written too, and that is the load-bearing part: without it a cleared month
   // has an empty subcollection, readMonth falls back to the old document, and every
@@ -4218,9 +4385,9 @@ window.decideReq=async function(id,status){
       if(warn.length){
         // [133 · R-4] The dialog NAMES the shift about to be written, so what the admin reads
         // is what the write does — the whole point of keeping the selection.
-        if(!confirm('Approve this request for '+displayName(pre.user)+' on '+pre.date+(rtShift?' — '+shiftLabel(rtShift):'')+'?\n\n'
-          +''+warn.join('\n').replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\uFE0E\uFE0F\u200D]*\s?/gu,'')
-          +'\n\nNothing is blocked — you can approve it anyway, and the override will be recorded in the audit log with the reason.')) return;
+        if(!(await schedConfirm({title:'Approve this request for '+displayName(pre.user)+' on '+pre.date+(rtShift?' — '+shiftLabel(rtShift):'')+'?', ok:'Approve',
+          html:dlgText(''+warn.join('\n').replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\uFE0E\uFE0F\u200D]*\s?/gu,'')
+          +'\n\nNothing is blocked — you can approve it anyway, and the override will be recorded in the audit log with the reason.')}))) return;
         overrode=warn.join(' · ');
       }
     }
@@ -4261,7 +4428,8 @@ window.decideReq=async function(id,status){
         await txUpdateItem(reqItemsCol, requestsRef, id, item=>
           ({...item,status:'denied',decidedTs:Date.now(),autoDenied:'open shift already claimed'}));
         auditLog('request.decide','Auto-denied claim from '+displayName(r.user)+' ('+r.date+') — open shift already claimed by someone else');
-        alert('That open shift has already been claimed by someone else.\n\nThe request was marked denied and nothing was assigned.');
+        await schedConfirm({title:'That open shift has already been claimed by someone else.', ok:'Close', okOnly:true,
+          html:dlgText('The request was marked denied and nothing was assigned.')});
         return;
       }
     }
@@ -4353,7 +4521,8 @@ window.decideReq=async function(id,status){
       await txUpdateItem(reqItemsCol, requestsRef, id, item=>
         ({...item,status:'pending',decidedTs:null})).catch(()=>{});
       auditLog('request.decide','FAILED to apply '+r.type+' approval for '+displayName(r.user)+(r.date?' ('+r.date+')':'')+' — '+(applyErr?.message||applyErr)+'; request returned to pending');
-      alert('Could not apply that approval to the schedule:\n\n'+(applyErr?.message||applyErr)+'\n\nNothing was assigned. The request was put back to pending so you can try again.');
+      await schedConfirm({title:'Could not apply that approval to the schedule:', ok:'Close', okOnly:true,
+        html:dlgText(String(applyErr?.message||applyErr)+'\n\nNothing was assigned. The request was put back to pending so you can try again.')});
       return;
     }
   }
@@ -4561,9 +4730,10 @@ window.decideSwap=async function(id,status){
         for(const l of legs){ const key=l.mk+'|'+l.dd; if(!cache[key]) cache[key]=JSON.parse(JSON.stringify(await readDay(l.mk,l.dd))); }
         after=swapOutcomeText(swapOutcome(legs,cache));
       }catch(e){ after='(the days involved could not be read just now — approving will check them again before anything is written)'; }
-      if(!confirm('Approve this swap?\n\n'+after
+      if(!(await schedConfirm({title:'Approve this swap?', ok:'Approve',
+        html:dlgText(after
         +(warn.length?'\n\n'+warn.join('\n').replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\uFE0E\uFE0F\u200D]*\s?/gu,'')
-          +'\n\nNothing is blocked — you can approve it anyway, and the override will be recorded in the audit log with the reason.':''))) return;
+          +'\n\nNothing is blocked — you can approve it anyway, and the override will be recorded in the audit log with the reason.':''))}))) return;
       if(warn.length) swapOverrode=warn.join(' · ');
     }
   }
@@ -4619,7 +4789,7 @@ window.postOpen=async function(){
   const date=document.getElementById('openDate').value;
   const shiftId=document.getElementById('openShift').value;
   const note=document.getElementById('openNote').value.trim();
-  if(!date||!shiftId){ alert('Pick a date and shift.'); return; }
+  if(!date||!shiftId){ await schedConfirm({title:'Pick a date and shift.', ok:'Close', okOnly:true}); return; }
   const o={id:'o'+Date.now()+Math.floor(Math.random()*1e4),date,shiftId,note,status:'open',ts:Date.now()};
   // [68 · S4] A create is now just its own document — no transaction needed, because a
   // fresh random id cannot collide with anything. This is the whole point of the
@@ -4723,7 +4893,8 @@ window.addAdminEmail=async function(){
   const email=(inp?.value||'').trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ if(msg){msg.style.color='var(--red)';msg.textContent='Enter a valid e-mail address.';} return; }
   if(adminAccessEmails.includes(email)){ if(msg){msg.style.color='var(--t2)';msg.textContent='That account already has admin access.';} return; }
-  if(!confirm('Give '+email+' FULL admin access to the Daily Schedule?\n\nThis controls the Daily Schedule ONLY. Vacation Auction admins are managed separately, on the auction admin site’s Admin Access panel.\n\nMake sure this is their Google account e-mail, spelled exactly.')) return;
+  if(!(await schedConfirm({title:'Give '+email+' FULL admin access to the Daily Schedule?', ok:'Give access',
+    html:dlgText('This controls the Daily Schedule ONLY. Vacation Auction admins are managed separately, on the auction admin site’s Admin Access panel.\n\nMake sure this is their Google account e-mail, spelled exactly.')}))) return;
   // Seed the CURRENT effective admins alongside the new e-mail. On a still-empty
   // adminAccess doc, the two built-in defaults are what authorize today's admins;
   // writing ONLY the new e-mail would make the list non-empty and silently lock
@@ -4737,9 +4908,10 @@ window.addAdminEmail=async function(){
 };
 window.removeAdminEmail=async function(email){
   if(usersLockedRefuse()) return;
-  if(adminAccessEmails.length<=1){ alert('Cannot remove the last admin — grant someone else access first.'); return; }
+  if(adminAccessEmails.length<=1){ await schedConfirm({title:'Cannot remove the last admin — grant someone else access first.', ok:'Close', okOnly:true}); return; }
   const self=email===_currentAdminEmail;
-  if(!confirm((self?'This is YOUR account — you will be locked out immediately after confirming.\n\n':'')+'Revoke Daily Schedule admin access for '+email+'?\n\nThis controls the Daily Schedule ONLY. It does NOT touch their Vacation Auction access — that is managed separately on the auction admin site’s Admin Access panel.')) return;
+  if(!(await schedConfirm({title:'Revoke Daily Schedule admin access for '+email+'?', ok:'Revoke', danger:true,
+    html:dlgText((self?'This is YOUR account — you will be locked out immediately after confirming.\n\n':'')+'This controls the Daily Schedule ONLY. It does NOT touch their Vacation Auction access — that is managed separately on the auction admin site’s Admin Access panel.')}))) return;
   await updateDoc(adminAccessRef,{emails:arrayRemove(email)}).catch(()=>{});
   auditLog('admin.revoke','Revoked admin access for '+email);
   if(self) window.adminSignOut();
@@ -4924,13 +5096,14 @@ function renderUsersLock(){
       +'<span style="flex:1"></span><button class="btn btn-primary" style="font-size:12px;padding:4px 10px" onclick="relockUsers()">Lock this page</button>';
   if(box) box.className = usersLocked?'pagelocked':'';
 }
-window.askUnlockUsers=function(){
-  if(!confirm('Unlock the Users page?\n\nThis page does NOT only affect the Daily Schedule. While it is unlocked:\n\n'
+window.askUnlockUsers=async function(){
+  if(!(await schedConfirm({title:'Unlock the Users page?', ok:'Unlock',
+    html:dlgText('This page does NOT only affect the Daily Schedule. While it is unlocked:\n\n'
     +'  • Adding a user or saving a name or e-mail changes the LIVE Vacation Auction roster\n'
     +'  • Saving a login e-mail rebuilds the auction\'s bid-security map\n'
     +'  • Removing someone from the roster is done on the Vacation admin site, never here\n\n'
     +'The Vacation Auction runs all year, so there is no safe window. Unlock only when you actually intend to change the roster.\n\n'
-    +'It relocks when you lock it or reload the page. The unlock is recorded in the audit log.')) return;
+    +'It relocks when you lock it or reload the page. The unlock is recorded in the audit log.')}))) return;
   usersLocked=false; usersOpenedBy=_currentAdminEmail||'you';
   auditLog('users.unlock','Unlocked the Users page for editing (writes reach the Vacation Auction roster)');
   renderUsersLock();
@@ -5092,7 +5265,8 @@ window.saveAllSchedUsers=async function(){
 };
 window.clearAllSchedFte=async function(){
   if(usersLockedRefuse()) return;
-  if(!confirm('Clear the FTE value for every user on this site (Daily Schedule only)?\n\nThe Vacation Auction\'s FTE is untouched — this only blanks the schedule site\'s own FTE column. Users go back to "not set" until entered again. This cannot be undone from here.')) return;
+  if(!(await schedConfirm({title:'Clear the FTE value for every user on this site (Daily Schedule only)?', ok:'Clear FTE', danger:true,
+    html:dlgText('The Vacation Auction\'s FTE is untouched — this only blanks the schedule site\'s own FTE column. Users go back to "not set" until entered again. This cannot be undone from here.')}))) return;
   await setDoc(schedFteRef,{}); // full overwrite (no merge) — wipes every user's value, including any left over from removed users
   auditLog('fte.clearAll','Cleared FTE for all users on the Daily Schedule site');
 };
@@ -5129,7 +5303,8 @@ function _schedOwnDataOps(u){
 window.removeSchedUser=async function(u){
   if(usersLockedRefuse()) return;
   const ops=_schedOwnDataOps(u);
-  if(!confirm('Remove '+u+'?\n\nTaking a person OFF THE SHARED ROSTER is done on the Vacation Auction admin site — that is the only place their auction bids, approvals and locks are deleted with them. Removing here never touches the auction.\n\nThis button clears '+u+'\'s DAILY SCHEDULE data only: group membership, category, per-shift eligibility overrides, this site\'s FTE and their calendar-feed link ('+(ops.length?ops.length+' document'+(ops.length===1?'':'s')+' to clear':'nothing to clear')+'). Shifts already assigned to them stay in the history.\n\nContinue?')) return;
+  if(!(await schedConfirm({title:'Remove '+u+'?', ok:'Remove', danger:true,
+    html:dlgText('Taking a person OFF THE SHARED ROSTER is done on the Vacation Auction admin site — that is the only place their auction bids, approvals and locks are deleted with them. Removing here never touches the auction.\n\nThis button clears '+u+'\'s DAILY SCHEDULE data only: group membership, category, per-shift eligibility overrides, this site\'s FTE and their calendar-feed link ('+(ops.length?ops.length+' document'+(ops.length===1?'':'s')+' to clear':'nothing to clear')+'). Shifts already assigned to them stay in the history.\n\nContinue?')}))) return;
   let failed=0;
   for(const [ref,dotted] of ops){ try{ await mergeFields(ref,dotted); }catch(e){ failed++; } }
   if(failed){ schedToast('Could not clear all of '+u+'\'s schedule data ('+failed+' write'+(failed===1?'':'s')+' failed) — please try again','err'); return; }
@@ -5153,7 +5328,8 @@ window.cleanupDepartedSchedUsers=async function(){
   for(const ssh of Object.values((catalog&&catalog.shifts)||{})){ const e=(ssh&&ssh.elig)||{}; for(const k of Object.keys(e.allow||{})) seen.add(k); for(const k of Object.keys(e.block||{})) seen.add(k); }
   const departed=[...seen].filter(k=>k&&!live.has(k)&&!k.startsWith('_')).sort();
   if(!departed.length){ schedToast('Nothing to clean — every person in this site\'s data is on the roster','ok'); return; }
-  if(!confirm('Clear Daily Schedule data for '+departed.length+' departed '+(departed.length===1?'person':'people')+' no longer on the shared roster?\n\n'+departed.join(', ')+'\n\nThis clears their group membership, category, per-shift overrides, this site\'s FTE and calendar-feed link. It never touches the Vacation Auction. Shifts already assigned to them stay in the history.')) return;
+  if(!(await schedConfirm({title:'Clear Daily Schedule data for '+departed.length+' departed '+(departed.length===1?'person':'people')+' no longer on the shared roster?', ok:'Clear data', danger:true,
+    html:dlgText(departed.join(', ')+'\n\nThis clears their group membership, category, per-shift overrides, this site\'s FTE and calendar-feed link. It never touches the Vacation Auction. Shifts already assigned to them stay in the history.')}))) return;
   let n=0, failed=0;
   for(const u of departed){ for(const [ref,dotted] of _schedOwnDataOps(u)){ try{ await mergeFields(ref,dotted); n++; }catch(e){ failed++; } } }
   auditLog('user.cleanup','Cleared Daily Schedule data for departed '+departed.join(', ')+' ('+n+' document write'+(n===1?'':'s')+(failed?', '+failed+' failed':'')+')');
@@ -5767,11 +5943,18 @@ function renderCatLock(){
       +'<span style="flex:1"></span><button class="btn btn-primary" style="font-size:12px;padding:4px 10px" onclick="relockCatalog()">Lock</button>';
   if(box) box.className = catLocked?'pagelocked':'';
 }
-window.unlockCatalog=function(){
-  if(!confirm('Unlock the Shift Catalog?\n\nIt stays open until you lock it or reload the page.')) return;
+window.unlockCatalog=async function(){
+  if(!(await schedConfirm({title:'Unlock the Shift Catalog?', ok:'Unlock',
+    html:dlgText('It stays open until you lock it or reload the page.')}))) return;
   catLocked=false; catOpenedBy=_currentAdminEmail||'you'; auditLog('catalog.unlock','Unlocked the Shift Catalog for editing'); renderCatLock();
 };
 window.relockCatalog=function(){ catLocked=true; catOpenedBy=null; renderCatLock(); };
+// [158 · SQ-3] A tap on a locked page says it is locked, instead of doing nothing.
+document.addEventListener('click',e=>{
+  const boxes=document.querySelectorAll('.panel.on .pagelocked');
+  for(const b of boxes){ const r=b.getBoundingClientRect();
+    if(e.target&&e.target.contains&&e.target.contains(b)&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){ schedToast('This page is locked. Press Unlock to edit.','err'); return; } }   // [158 · review S1] only a tap ON the locked page
+});
 function catLockedRefuse(){
   if(!catLocked) return false;
   schedToast('The Shift Catalog is locked — unlock it first','err');
@@ -5881,9 +6064,9 @@ window.setShiftLabel=async function(id,raw,inputEl){
   if(label===before) return;
   const clash=Object.entries(catalog.shifts||{}).find(([k,x])=>k!==id&&(x.label||'')===label);
   if(clash){ schedToast('"'+label+'" is already the name of another shift','err'); if(inputEl) inputEl.value=before; return; }
-  if(!confirm('Rename "'+before+'" to "'+label+'"?\n\n'
-    +'Only the name changes. Everything already assigned, every eligibility tick and every tag keeps working, because they all refer to this shift by its internal id — which stays '+id+' and is not shown to anyone.\n\n'
-    +'Staff see the new name immediately.')){ if(inputEl) inputEl.value=before; return; }
+  if(!(await schedConfirm({title:'Rename "'+before+'" to "'+label+'"?', ok:'Rename',
+    html:dlgText('Only the name changes. Everything already assigned, every eligibility tick and every tag keeps working, because they all refer to this shift by its internal id — which stays '+id+' and is not shown to anyone.\n\n'
+    +'Staff see the new name immediately.')}))){ if(inputEl) inputEl.value=before; return; }
   try{
     await mergeFields(catalogRef,{['shifts.'+id+'.label']:label});
     auditLog('shift.rename','Renamed "'+before+'" to "'+label+'" (internal id '+id+' unchanged)');
@@ -6053,11 +6236,11 @@ window.applyPaste=async function(){
   if(catLockedRefuse()) return;
   const p=pastePlan();
   if(!p.create.length&&!p.update.length){ schedToast('Nothing to apply','err'); return; }
-  if(!confirm('Apply this list?\n\n'
-    +(p.create.length?'ADD '+p.create.length+' new shift'+(p.create.length===1?'':'s')+': '+p.create.map(r=>r.label).join(', ')+'\n\n':'')
+  if(!(await schedConfirm({title:'Apply this list?', ok:'Apply',
+    html:dlgText((p.create.length?'ADD '+p.create.length+' new shift'+(p.create.length===1?'':'s')+': '+p.create.map(r=>r.label).join(', ')+'\n\n':'')
     +(p.update.length?'CHANGE the times or site of '+p.update.length+': '+p.update.map(r=>r.label).join(', ')+'\n\n':'')
     +(p.reject.length?p.reject.length+' rejected row'+(p.reject.length===1?'':'s')+' will be skipped.\n\n':'')
-    +'Staffing rules are not touched.')) return;
+    +'Staffing rules are not touched.')}))) return;
   const patch={};
   let order=Math.max(0,...Object.values(catalog.shifts||{}).map(x=>x.order??0));
   for(const r of p.create){
@@ -6141,7 +6324,7 @@ window.toggleHoliday=async function(date,src,removeIt){
   if(catLockedRefuse()) return;
   const cfg=catalog.holidays||{};
   if(src==='added'){
-    if(!confirm('Remove '+date+' from the holiday list?')) return;
+    if(!(await schedConfirm({title:'Remove '+date+' from the holiday list?', ok:'Remove', danger:true}))) return;
     await mergeFields(catalogRef,{'holidays.added':(cfg.added||[]).filter(a=>a&&a.date!==date)});
     auditLog('holiday','Removed the added holiday '+date);
   } else {
@@ -6159,7 +6342,8 @@ window.addHoliday=async function(){
   if(!date){ schedToast('Pick a date first','err'); return; }
   const cfg=catalog.holidays||{};
   if((cfg.added||[]).some(a=>a&&a.date===date)){ schedToast('That date is already on the list','err'); return; }
-  if(!confirm('Add '+date+' — "'+label+'" — as a holiday?\n\nAny staffing rule pointing at "holidays" will start counting it.')) return;
+  if(!(await schedConfirm({title:'Add '+date+' — "'+label+'" — as a holiday?', ok:'Add holiday',
+    html:dlgText('Any staffing rule pointing at "holidays" will start counting it.')}))) return;
   await mergeFields(catalogRef,{'holidays.added':[...(cfg.added||[]),{date,label}]});
   auditLog('holiday','Added holiday '+date+' — '+label);
   document.getElementById('holDate').value=''; document.getElementById('holLabel').value='';
@@ -6260,7 +6444,8 @@ window.dmAddRule=async function(){
 window.dmRemove=async function(i){
   const rules=demandRules(catalog.shifts?.[dmShift]||{}).slice();
   const gone=rules[i]; if(!gone) return;
-  if(!confirm('Remove this rule?\n\n'+ruleText(gone)+'\n\nThe days it covered will fall back to whatever rule above it matches — or to not being asked for at all.')) return;
+  if(!(await schedConfirm({title:'Remove this rule?', ok:'Remove rule', danger:true,
+    html:dlgText(ruleText(gone)+'\n\nThe days it covered will fall back to whatever rule above it matches — or to not being asked for at all.')}))) return;
   rules.splice(i,1);
   if(await saveDemand(rules,'removed "'+ruleText(gone)+'"')) renderDemand();
 };
@@ -6792,9 +6977,11 @@ window.setShiftRole=async function(id,role){
 };
 window.delShift=async function(id){
   if(catLockedRefuse()) return;
-  if(!confirm('Delete shift "'+(catalog.shifts?.[id]?.label||id)+'"? Existing assignments keep the code but it can no longer be assigned.')) return;
+  if(!(await schedConfirm({title:'Delete shift "'+(catalog.shifts?.[id]?.label||id)+'"?', ok:'Delete shift', danger:true,
+    html:dlgText('Existing assignments keep the code but it can no longer be assigned.')}))) return;
   const label=catalog.shifts?.[id]?.label||id;
   await mergeFields(catalogRef,{['shifts.'+id]:deleteField()});
+  catUserAction(); if(catOpenRow===id) catOpenRow=''; renderCatalog();   // [158 · SQ-3] the deleted shift leaves the screen at once
   auditLog('shift.delete','Deleted shift "'+label+'" ('+id+')');
 };
 
@@ -6817,25 +7004,27 @@ function famFreeColor(){ return PALETTE.find(c=>!famColorTaken(c).length)||PALET
 window.famColorTakenProbe=famColorTaken; window.famFreeColorProbe=famFreeColor;
 window.addFamily=async function(){
   const label=document.getElementById('famLabel').value.trim();
-  if(!label){ alert('Enter a family name.'); return; }
+  if(!label){ await schedConfirm({title:'Enter a family name.', ok:'Close', okOnly:true}); return; }
   const fkey=label.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||('fam'+Date.now());
-  if(catalog.families?.[fkey]){ alert('A family with this name already exists.'); return; }
+  if(catalog.families?.[fkey]){ await schedConfirm({title:'A family with this name already exists.', ok:'Close', okOnly:true}); return; }
   const taken=famColorTaken(pendingFamColor);
-  if(taken.length&&!confirm('That colour is already used by '+taken.join(' and ')+' — the two families will look the same everywhere.\n\nUse it anyway? (Cancel to pick another.)')) return;
+  if(taken.length&&!(await schedConfirm({title:'That colour is already used by '+taken.join(' and ')+' — the two families will look the same everywhere.', ok:'Use it anyway',
+    html:dlgText('Use it anyway? (Cancel to pick another.)')}))) return;
   await mergeFields(catalogRef,{['families.'+fkey]:{label,color:pendingFamColor}});
   auditLog('family.add','Added family "'+label+'"');
   document.getElementById('famLabel').value=''; pendingFamColor=famFreeColor(); renderFamilyNewColorPicker();
 };
 window.setFamilyColor=async function(fkey,color){
   const taken=famColorTaken(color,fkey);
-  if(taken.length&&!confirm('That colour is already used by '+taken.join(' and ')+' — the two families will look the same everywhere.\n\nUse it anyway?')) return;
+  if(taken.length&&!(await schedConfirm({title:'That colour is already used by '+taken.join(' and ')+' — the two families will look the same everywhere.', ok:'Use it anyway',
+    html:dlgText('Use it anyway?')}))) return;
   await mergeFields(catalogRef,{['families.'+fkey+'.color']:color});
   auditLog('family.recolor','Recolored family "'+(catalog.families?.[fkey]?.label||fkey)+'"');
 };
 window.delFamily=async function(fkey){
   const n=Object.values(catalog.shifts||{}).filter(s=>s.family===fkey).length;
-  if(n>0){ alert('Move all shifts out of this family before deleting it ('+n+' still assigned).'); return; }
-  if(!confirm('Delete this family?')) return;
+  if(n>0){ await schedConfirm({title:'Move all shifts out of this family before deleting it ('+n+' still assigned).', ok:'Close', okOnly:true}); return; }
+  if(!(await schedConfirm({title:'Delete this family?', ok:'Delete family', danger:true}))) return;
   const label=catalog.families?.[fkey]?.label||fkey;
   await mergeFields(catalogRef,{['families.'+fkey]:deleteField()});
   auditLog('family.delete','Deleted family "'+label+'"');
@@ -7374,9 +7563,9 @@ window.deleteGroup=async function(key){
   const n=sides.md.length+sides.crna.length+sides.nocat.length;
   // Membership is stored per person, so deleting only the group would strand every one of
   // those keys — invisible, and they would come back to life if the name were ever reused.
-  if(!confirm('Delete the group "'+(g.label||key)+'"?\n\n'
-    +(n?(n+' person(s) are in it; they stay on the roster and simply stop being in this group.\n\n'):'Nobody is in it.\n\n')
-    +'Nothing else is deleted. Eligibility does not change — groups do not decide it yet.')) return;
+  if(!(await schedConfirm({title:'Delete the group "'+(g.label||key)+'"?', ok:'Delete group', danger:true,
+    html:dlgText((n?(n+' person(s) are in it; they stay on the roster and simply stop being in this group.\n\n'):'Nobody is in it.\n\n')
+    +'Nothing else is deleted. Eligibility does not change — groups do not decide it yet.')}))) return;
   const patch={[key]:deleteField()};
   await mergeFields(groupsRef,patch);
   const mem={};
@@ -7395,9 +7584,9 @@ window.seedGroupsFromFamilies=async function(){
   if(!fams.length){ schedToast('There are no shift families to seed from yet','err'); return; }
   const missing=fams.filter(([,f])=>!groupsData[groupKeyFrom(f.label||'')]);
   if(!missing.length){ schedToast('Every shift family already has a group','ok'); return; }
-  if(!confirm('Create '+missing.length+' group(s) from your shift families?\n\n'
-    +missing.map(([,f])=>f.label).join(', ')
-    +'\n\nGroups that already exist are left exactly as they are. Nothing is renamed, nothing is deleted, and a group does NOT stay tied to its family afterwards.')) return;
+  if(!(await schedConfirm({title:'Create '+missing.length+' group(s) from your shift families?', ok:'Create groups',
+    html:dlgText(missing.map(([,f])=>f.label).join(', ')
+    +'\n\nGroups that already exist are left exactly as they are. Nothing is renamed, nothing is deleted, and a group does NOT stay tied to its family afterwards.')}))) return;
   const patch={};
   let order=Math.max(0,...Object.values(groupsData||{}).map(g=>(g&&g.order)||0));
   for(const [fkey,f] of missing){ order++; patch[groupKeyFrom(f.label||'')]={label:f.label,order:order,fromFamily:fkey}; }
@@ -7414,10 +7603,10 @@ window.setGroupFairness=async function(key,on){
   const g=groupsData[key]; if(!g) return;
   const label=g.label||key;
   const odd=names.filter(u=>inGroup(u,key)&&isPoolOverride(u));
-  if(!on&&!confirm('Leave "'+label+'" out of the fairness averages?\n\n'
-    +'Everyone in it is still scheduled and still gets a full report of their own. They simply '
+  if(!on&&!(await schedConfirm({title:'Leave "'+label+'" out of the fairness averages?', ok:'Leave out',
+    html:dlgText('Everyone in it is still scheduled and still gets a full report of their own. They simply '
     +'stop affecting anyone else\u2019s group average \u2014 this is the per diem and locums setting.\n\n'
-    +'A person can still be individually overridden back in.')) return;
+    +'A person can still be individually overridden back in.')}))) return;
   await mergeFields(groupsRef,{[key+'.fairness']:on?deleteField():false});
   auditLog('group.fairness','"'+label+'" '+(on?'now counts':'no longer counts')+' toward fairness averages'
     +(odd.length?(' \u2014 '+odd.length+' member(s) carry an individual override: '+odd.map(u=>displayName(u)).join(', ')):''));
@@ -7447,9 +7636,9 @@ window.groupSelectAll=async function(key,cat,on){
   if(!pick.length){ schedToast('Nobody is marked '+cat+' yet','err'); return; }
   const changing=pick.filter(u=>inGroup(u,key)!==!!on);
   if(!changing.length){ schedToast(on?('Every '+cat+' is already in '+(g.label||key)):('No '+cat+' is in '+(g.label||key)),'ok'); return; }
-  if(!on&&!confirm('Remove '+changing.length+' '+cat+(changing.length===1?'':'s')+' from "'+(g.label||key)+'"?\n\n'
-    +changing.map(u=>displayName(u)).join(', ')
-    +'\n\nThey stay on the roster and in every other group. Nothing else changes.')) return;
+  if(!on&&!(await schedConfirm({title:'Remove '+changing.length+' '+cat+(changing.length===1?'':'s')+' from "'+(g.label||key)+'"?', ok:'Remove', danger:true,
+    html:dlgText(changing.map(u=>displayName(u)).join(', ')
+    +'\n\nThey stay on the roster and in every other group. Nothing else changes.')}))) return;
   const patch={};
   for(const u of changing) patch[u+'.'+key]=on?true:deleteField();
   await mergeFields(groupMembersRef,patch);
@@ -7962,9 +8151,9 @@ window.deleteQuota=async function(key){
   if(quotasGateRefuse()) return;
   const q=quotasData[key]; if(!q) return;
   const n=quotaShiftIds(q).length;
-  if(!confirm('Delete the quota "'+(q.label||key)+'"?\n\n'
-    +(n?('It holds '+n+' shift'+(n===1?'':'s')+'. They are not changed — only the quota goes.\n\n'):'')
-    +'Nothing else reads quotas yet, so nothing else changes.')) return;
+  if(!(await schedConfirm({title:'Delete the quota "'+(q.label||key)+'"?', ok:'Delete quota', danger:true,
+    html:dlgText((n?('It holds '+n+' shift'+(n===1?'':'s')+'. They are not changed — only the quota goes.\n\n'):'')
+    +'Nothing else reads quotas yet, so nothing else changes.')}))) return;
   await mergeFields(quotasRef,{[key]:deleteField()});
   auditLog('quota.delete','Deleted the quota "'+(q.label||key)+'"');
   schedToast('Deleted','ok');
@@ -8003,7 +8192,7 @@ window.quotaRemoveRule=async function(key,i){
   const q=quotasData[key]; if(!q) return;
   const rules=quotaRules(q).slice();
   const gone=rules[i]; if(!gone) return;
-  if(!confirm('Remove "'+ruleText(gone)+'" from this quota?')) return;
+  if(!(await schedConfirm({title:'Remove "'+ruleText(gone)+'" from this quota?', ok:'Remove', danger:true}))) return;
   rules.splice(i,1);
   await saveQuotaRules(key,rules,'removed "'+ruleText(gone)+'"');
 };
@@ -8733,7 +8922,8 @@ window.renameRuleSave=async function(key){
 window.deleteRule=async function(key){
   if(isBuiltinKey(key)){ schedToast('That check is built in — turn it off instead.','err'); return; }   // [118]
   const r=(rulesData||{})[key]; if(!r) return;
-  if(!confirm('Delete the rule "'+(r.label||key)+'"?\n\nIt stops being checked immediately. Nothing already on the schedule changes.')) return;
+  if(!(await schedConfirm({title:'Delete the rule "'+(r.label||key)+'"?', ok:'Delete rule', danger:true,
+    html:dlgText('It stops being checked immediately. Nothing already on the schedule changes.')}))) return;
   await mergeFields(rulesRef,{[key]:deleteField()});
   auditLog('rule.delete','Deleted the rule "'+(r.label||key)+'"');
   schedToast('Rule deleted.','ok');
@@ -9054,7 +9244,8 @@ window.setRtField=async function(id,f,val){
 };
 window.deleteReqType=async function(id){
   const t=(rtData||{})[id]; if(!t) return;
-  if(!confirm('Delete the request type "'+rtLabel(t)+'"?\n\nRequests already made with it keep their wording. Staff can no longer pick it.')) return;
+  if(!(await schedConfirm({title:'Delete the request type "'+rtLabel(t)+'"?', ok:'Delete', danger:true,
+    html:dlgText('Requests already made with it keep their wording. Staff can no longer pick it.')}))) return;
   await mergeFields(requestTypesRef,{[id]:deleteField()});
   auditLog('reqtype.delete','Deleted the request type "'+rtLabel(t)+'"');
 };
@@ -9417,11 +9608,11 @@ window.archiveCallYear=async function(y){
   const now=new Date().getFullYear();
   const had=callArchiveOf(k);
   const partial = (Number(y)>=now) || !!live.unread;
-  let msg='Archive '+y+'?\n\nIt keeps the per-person overnight-call totals as one small record, so looking at this year again costs one read instead of twelve.';
+  let msg='It keeps the per-person overnight-call totals as one small record, so looking at this year again costs one read instead of twelve.';
   if(had) msg+='\n\n'+y+' is ALREADY archived. This REPLACES that record.';
   if(Number(y)>=now) msg+='\n\n'+y+' is not over. The archived number will be a snapshot, and it is marked as incomplete.';
   if(live.unread) msg+='\n\n'+live.unread+' month(s) of '+y+' could not be read, so the total is incomplete.';
-  if(!confirm(msg)) return;
+  if(!(await schedConfirm({title:'Archive '+y+'?', ok:'Archive', html:dlgText(msg)}))) return;
   await mergeFields(callArchiveRef,{[k]:{counts:live.counts,days:live.days,at:Date.now(),
     by:_currentAdminEmail||'unknown',partial:partial}});
   auditLog('call.archive','Archived '+y+"'s overnight-call totals"+(partial?' (marked incomplete)':''));
@@ -10309,12 +10500,13 @@ function renderReportsLock(){
       +'<span style="flex:1"></span><button class="btn btn-primary" style="font-size:12px;padding:4px 10px" onclick="relockReports()">Lock settings</button>';
   if(box) box.className = reportsLocked?'pagelocked':'';
 }
-window.unlockReports=function(){
-  if(!confirm('Unlock the report settings?\n\nThese two lists decide what every report says:\n\n'
+window.unlockReports=async function(){
+  if(!(await schedConfirm({title:'Unlock the report settings?', ok:'Unlock',
+    html:dlgText('These two lists decide what every report says:\n\n'
     +'  • which shifts are counted as overnight call\n'
     +'  • who counts toward the group comparison\n\n'
     +'Changing them changes every report produced afterwards. Nothing already printed changes.\n\n'
-    +'They relock when you lock them or reload the page.')) return;
+    +'They relock when you lock them or reload the page.')}))) return;
   reportsLocked=false; reportsOpenedBy=_currentAdminEmail||'you';
   auditLog('reports.unlock','Unlocked the Reports settings (overnight-call list and comparison pool)');
   renderReportsLock();
@@ -10341,11 +10533,11 @@ window.saveOvernightTag=async function(){
   const added=next.filter(x=>!before.includes(x)).map(labelOf);
   const removed=before.filter(x=>!next.includes(x)).map(labelOf);
   if(!added.length && !removed.length){ schedToast('Nothing changed','err'); return; }
-  if(!confirm('Save the overnight-call list?\n\n'
-    +'Counting as overnight call: '+(next.length?next.map(labelOf).join(', '):'NOTHING — every report will show zero overnight call')+'\n\n'
+  if(!(await schedConfirm({title:'Save the overnight-call list?', ok:'Save',
+    html:dlgText('Counting as overnight call: '+(next.length?next.map(labelOf).join(', '):'NOTHING — every report will show zero overnight call')+'\n\n'
     +(added.length?'Adding: '+added.join(', ')+'\n':'')
     +(removed.length?'Removing: '+removed.join(', ')+'\n':'')
-    +'\nThis changes every report produced from now on. Reports already printed are unaffected.')) return;
+    +'\nThis changes every report produced from now on. Reports already printed are unaffected.')}))) return;
   try{
     await setDoc(tagsRef,{overnightCall:{label:'Overnight call',shifts:next}},{merge:true});
     auditLog('reports.tag','Overnight-call list saved: '+(next.map(labelOf).join(', ')||'(empty)')
@@ -10377,14 +10569,14 @@ window.saveCompPool=async function(){
     if(want===gs) out[u]=deleteField(); else { out[u]=want; overrides.push(displayName(u)+' → '+(want?'counts':'does not count')); }
     if(!want) excluded.push(displayName(u));
   });
-  if(!confirm('Save who counts toward the comparison?\n\n'
-    +(excluded.length?'Left OUT of the group average ('+excluded.length+'): '+excluded.join(', ')
+  if(!(await schedConfirm({title:'Save who counts toward the comparison?', ok:'Save',
+    html:dlgText((excluded.length?'Left OUT of the group average ('+excluded.length+'): '+excluded.join(', ')
                      :'Nobody is left out — every doctor with an FTE will count toward the group average.')
     +'\n\n'+(overrides.length
       ? ('Kept as INDIVIDUAL OVERRIDES of what their group says ('+overrides.length+'): '+overrides.join(', ')
          +'\n\nEveryone else follows their groups, so changing a group later will reach them.')
       : 'Nobody disagrees with their group, so nothing is stored per person — everyone follows their groups.')
-    +'\n\nAnyone left out still gets a full report of their own. They simply do not affect anyone else’s numbers.')) return;
+    +'\n\nAnyone left out still gets a full report of their own. They simply do not affect anyone else’s numbers.')}))) return;
   try{
     await setDoc(compPoolRef,out,{merge:true});
     auditLog('reports.pool','Comparison pool saved — '+(excluded.length?('excluded: '+excluded.join(', ')):'nobody excluded')
@@ -10644,7 +10836,8 @@ window.runReport=async function(format){
   const R=repRange(); if(!R) return;
   const subjects=reportSubjects();
   if(!subjects.length){ schedToast('Pick a doctor first','err'); return; }
-  if(!overnightIds().length && !confirm('No shifts are marked as overnight call, so every overnight-call figure will be zero.\n\nProduce the report anyway?')) return;
+  if(!overnightIds().length && !(await schedConfirm({title:'No shifts are marked as overnight call, so every overnight-call figure will be zero.', ok:'Produce the report',
+    html:dlgText('Produce the report anyway?')}))) return;
   schedToast('Building the report…','ok');
   let data;
   try{ data=await collectRange(R.start,R.end,names); }
@@ -10993,7 +11186,7 @@ authReady.then(()=>{
   onSnapshot(vPhasesRef,snap=>{ vPhases=snap.exists()?snap.data():{}; renderAll(); _enginePlanStale('Vacation changed since this preview'); try{ if(window.feedVacMaybeRefresh) feedVacMaybeRefresh(); }catch(_e){} }, e=>vacDenied('phases',e));   // [129 · E-7] [134 · B-4] [149 · §140]
   // [138 · §127] the live approvals document is NOT read: only announced results reach this site.
   onSnapshot(catalogRef,async snap=>{
-    if(!snap.exists()||!snap.data().shifts||!Object.keys(snap.data().shifts).length){
+    if(!snap.exists()||(!snap.data()._v2Seeded&&(!snap.data().shifts||!Object.keys(snap.data().shifts).length))){   // [158 · §593] a reset (seeded, empty) catalog stays empty
       await setDoc(catalogRef,{shifts:DEFAULT_SHIFTS},{merge:true}); return; // seed once; listener refires
     }
     catalog=snap.data();
@@ -11140,6 +11333,217 @@ authReady.then(()=>{
   // state from before the override was set. Found by clicking it, not by reading it.
   onSnapshot(compPoolRef,snap=>{ compPool=snap.exists()?snap.data():{}; compDraft=null; markDirty('reports','groups'); });
 });
+// ══════════════════════════════════════════════════════════════════════════════
+// [158 · build 1] THE MENU: folding groups, the phone's slide-in menu, every page opening at its top.
+// ══════════════════════════════════════════════════════════════════════════════
+// The phone menu (the vacation admin's toggleNav): the sidebar slides in over the page with a dim backdrop.
+window.toggleNav=function(){
+  const bar=document.querySelector('body>nav'); const ov=document.getElementById('navOverlay'); if(!bar) return;
+  const open=bar.classList.toggle('open'); if(ov) ov.classList.toggle('open',open);
+};
+// One group open at a time. A heading opens its group (closing the others), or closes it when it is open.
+function _navOpenGroup(g){
+  document.querySelectorAll('nav .nav-grp').forEach(x=>{ const on=x===g; x.classList.toggle('open',on); const h=x.querySelector('.nav-head'); if(h) h.setAttribute('aria-expanded',on?'true':'false'); });
+}
+window.navGroup=function(btn){ const g=btn&&btn.closest?btn.closest('.nav-grp'):null; if(!g) return; _navOpenGroup(g.classList.contains('open')?null:g); };
+// The window, the document and the page column all go back to the top. Scroll areas inside a page (the grid's own
+// scroller) keep their place: they hold a position on purpose, and they are never what leaves the page blank.
+function _navScrollTop(){
+  try{ window.scrollTo({top:0,left:0,behavior:'instant'}); }catch(_){ try{ window.scrollTo(0,0); }catch(__){} }
+  try{ if(document.scrollingElement) document.scrollingElement.scrollTop=0; }catch(_){}
+  try{ document.documentElement.scrollTop=0; document.body.scrollTop=0; }catch(_){}
+  try{ const c=document.querySelector('.content'); if(c) c.scrollTop=0; }catch(_){}
+}
+// The Wipe Schedule panel's markup sits outside the page column (where this build could add it); it belongs in the column
+// with every other page, so it moves there once, now.
+try{ const _pw=document.getElementById('panel-wipe'), _ct=document.querySelector('.content'); if(_pw&&_ct&&_pw.parentNode!==_ct) _ct.appendChild(_pw); }catch(_){}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// [158 · build 1] WIPE THE SCHEDULE.
+// Deletes every schedule document: everything in dailysched EXCEPT dailysched/adminAccess (the schedule admin list, so the
+// owner can still sign in), every day of every month, the request / swap / open-shift items, the change feed, the audit log
+// entries, and the calendar feed documents named in dailysched/feedTokens. Nothing outside dailysched/ is read for writing,
+// written or deleted - not vacations/*, not mailOutbox, not backups. The backup is a file on his computer, never a document.
+// ══════════════════════════════════════════════════════════════════════════════
+const _WIPE_KEEP='dailysched/adminAccess';
+const _WIPE_CATALOG='dailysched/shiftCatalog';
+// Every top-level schedule document this site or the staff page names. The collection is also listed when the rules allow
+// it, which adds anything not named here; the rules may refuse a list of dailysched, so this list does not depend on it.
+const _WIPE_KNOWN=['auditLog','callArchive','callBaseline','categories','changes','compPool','eligibility','feedConfig','feedMail','mailStats',
+  'feedTokens','feeds','fteMap','groupMembers','groups','openShifts','printConfig','quotas','requestTypes','requests','rules',
+  'shiftCatalog','swaps','tags'];
+const _WIPE_SUBS=[['requests','items'],['swaps','items'],['openShifts','items'],['changes','items'],['auditLog','entries']];
+// The shift catalog is NOT deleted: it is written back empty with every one-time migration flag the catalog listener
+// checks (_v2Seeded, _v3Fixed, _v4Colors, _v6Repair, _v7Families, and the retired _v5Repair). Each of those migrations
+// runs when its flag is missing and ADDS the old starting shift list back; with every flag present none of them runs, so
+// a wiped catalog stays empty instead of refilling with the old starting list.
+const _WIPE_CATALOG_DOC={shifts:{},families:{},_v2Seeded:true,_v3Fixed:true,_v4Colors:true,_v5Repair:true,_v6Repair:true,_v7Families:true};
+
+// THE PROMISE, IN CODE. True only when EVERY path is a document path inside dailysched/ and none is the schedule admin
+// list. Anything else - another collection, an empty segment, "." or "..", a non-string, adminAccess or anything under
+// it - and the whole list is refused.
+function _wipePathsCheck(paths){
+  if(!Array.isArray(paths)) return false;
+  for(const p of paths){
+    if(typeof p!=='string'||!p.startsWith('dailysched/')) return false;
+    const sg=p.split('/');
+    if(sg.length<2||sg.length%2!==0) return false;                       // a document path has an even number of parts
+    if(sg.some(x=>x===''||x==='.'||x==='..'||x.trim()!==x)) return false;
+    if(sg[0]!=='dailysched') return false;
+    if(p===_WIPE_KEEP||sg[1]==='adminAccess') return false;
+  }
+  return true;
+}
+window._wipePathsCheck=_wipePathsCheck;
+// The ONE place the wipe deletes. It checks the list again itself, so no caller can hand it a path the check refuses.
+// Batches of at most 450 (Firestore allows 500 writes in one).
+async function _wipeDelete(paths){
+  if(!_wipePathsCheck(paths)) throw new Error('refused: the list holds a path outside the schedule');
+  let done=0;
+  for(let i=0;i<paths.length;i+=450){
+    const part=paths.slice(i,i+450), b=writeBatch(db);
+    for(const p of part) b.delete(doc(db,...p.split('/')));
+    try{ await b.commit(); }catch(e){ e.wipeDone=done; throw e; }
+    done+=part.length;
+  }
+  return done;
+}
+const _wipeNorm=v=>String(v||'').replace(/\s+/g,'').toLowerCase();
+// Every document the wipe will delete, read in full for the backup. A read that fails stops the wipe before anything is
+// written: a document that cannot be backed up is not deleted. The calendar feed documents are the exception - no page
+// may read them (only the calendar endpoint can); each one is the finished calendar text, rebuilt from the schedule, and
+// its token is in the backed-up dailysched/feedTokens.
+async function _wipeGather(){
+  const top=new Set(_WIPE_KNOWN);
+  try{ const qs=await getDocs(collection(db,'dailysched')); qs.forEach(d=>top.add(d.id)); }catch(_){}
+  // Months: a month can exist as days alone, with no month document to list, so every month from 2024 to five years
+  // ahead is looked at, as well as any month the list or the page names.
+  const months=new Set();
+  for(const id of top) if(/^sched_\d{4}-\d{2}$/.test(id)) months.add(id.slice(6));
+  const yNow=new Date().getFullYear();
+  for(let y=2024;y<=yNow+5;y++) for(let m=1;m<=12;m++) months.add(y+'-'+String(m).padStart(2,'0'));
+  try{ if(typeof curYM==='string'&&/^\d{4}-\d{2}$/.test(curYM)) months.add(curYM); }catch(_){}
+  for(const mk of months) top.add('sched_'+mk);
+  top.delete('adminAccess');
+  const docs={}, del=[];
+  await Promise.all([...top].map(async id=>{
+    const sn=await getDoc(doc(db,'dailysched',id));
+    if(sn.exists()){ const p='dailysched/'+id; docs[p]=sn.data(); if(p!==_WIPE_CATALOG) del.push(p); }
+  }));
+  const subs=_WIPE_SUBS.concat([...months].map(mk=>['sched_'+mk,'days']));
+  await Promise.all(subs.map(async ([a,b])=>{
+    const qs=await getDocs(collection(db,'dailysched',a,b));
+    qs.forEach(d=>{ const p='dailysched/'+a+'/'+b+'/'+d.id; docs[p]=d.data(); del.push(p); });
+  }));
+  const ft=docs['dailysched/feedTokens']||{};
+  for(const u of Object.keys(ft)){
+    const tok=ft[u];
+    if(typeof tok==='string'&&/^[A-Za-z0-9_-]+$/.test(tok)){
+      const p='dailysched/feeds/items/'+tok;
+      if(!docs[p]){ docs[p]={_notReadable:'Calendar text for '+u+' - no page may read it; it is rebuilt from the schedule. Its token is in dailysched/feedTokens.'}; del.push(p); }
+    }
+  }
+  del.sort();
+  return {docs, del:[...new Set(del)]};
+}
+function _wipeDay(){ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); }
+function _wipeCounts(del){
+  const c={days:0,months:new Set(),req:0,swap:0,open:0,chg:0,audit:0,feed:0,other:0};
+  for(const p of del){
+    const sg=p.split('/');
+    if(sg.length===4&&/^sched_/.test(sg[1])){ c.days++; c.months.add(sg[1]); }
+    else if(sg.length===4&&sg[1]==='requests') c.req++;
+    else if(sg.length===4&&sg[1]==='swaps') c.swap++;
+    else if(sg.length===4&&sg[1]==='openShifts') c.open++;
+    else if(sg.length===4&&sg[1]==='changes') c.chg++;
+    else if(sg.length===4&&sg[1]==='auditLog') c.audit++;
+    else if(sg.length===4&&sg[1]==='feeds') c.feed++;
+    else { c.other++; if(/^sched_/.test(sg[1])) c.months.add(sg[1]); }
+  }
+  return c;
+}
+function _wipeCountsLine(del){
+  const c=_wipeCounts(del), n=(k,one,many)=>k+' '+(k===1?one:many), parts=[];
+  if(c.days) parts.push(n(c.days,'day','days')+' of assignments in '+n(c.months.size,'month','months'));
+  if(c.req) parts.push(n(c.req,'request','requests'));
+  if(c.swap) parts.push(n(c.swap,'swap','swaps'));
+  if(c.open) parts.push(n(c.open,'open shift','open shifts'));
+  if(c.chg) parts.push(n(c.chg,'change-feed entry','change-feed entries'));
+  if(c.audit) parts.push(n(c.audit,'audit-log entry','audit-log entries'));
+  if(c.feed) parts.push(n(c.feed,'calendar link','calendar links'));
+  if(c.other) parts.push(n(c.other,'other schedule document','other schedule documents')+' (settings and lists)');
+  const list=parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts[parts.length-1]:parts.join('');
+  return '<b>'+n(del.length,'document','documents')+'</b> will be removed'+(list?': '+esc(list):'')+'. The shift catalog is emptied.';
+}
+function _wipeDownload(name,text){
+  const blob=new Blob([text],{type:'application/json'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download=name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} },10000);
+}
+function _wipeReady(){
+  try{
+    return !!_currentAdminEmail && feedTokensLoaded && quotasLoaded && rulesLoaded && rtLoaded && groupsLoaded && membersLoaded
+      && categoriesLoaded && schedFteLoaded && !!(catalog&&catalog._v2Seeded);
+  }catch(_){ return false; }
+}
+// The wipe itself, once "reset" has been typed. `pre` is the gathered list the box showed; without it the list is gathered here.
+async function wipeRun(answer,pre){
+  if(_wipeNorm(answer)!=='reset') return {ok:false,why:'not-reset'};
+  let g=pre;
+  if(!g){ try{ g=await _wipeGather(); }catch(e){ schedToast('The schedule could not be read in full, so nothing was reset.','err'); return {ok:false,why:'read'}; } }
+  // The promise, checked on the FULL list before the backup and before anything is written or deleted.
+  if(!_wipePathsCheck(g.del)||!_wipePathsCheck([_WIPE_CATALOG])){ schedToast('Reset refused: the list held something outside the schedule. Nothing was changed.','err'); return {ok:false,why:'refused'}; }
+  const name='schedule-backup-'+_wipeDay()+'.json';
+  try{
+    const docs={}; for(const p of Object.keys(g.docs).sort()) docs[p]=g.docs[p];
+    const text=JSON.stringify({wipedAt:new Date().toISOString(),by:_currentAdminEmail||'unknown',build:(typeof BUILD!=='undefined'?BUILD:null),docs},null,1);
+    _wipeDownload(name,text);
+  }catch(e){ schedToast('The backup file could not be made, so nothing was reset.','err'); return {ok:false,why:'backup'}; }
+  let removed=0;
+  try{ removed=await _wipeDelete(g.del); }
+  catch(e){
+    removed=(e&&e.wipeDone)||0;
+    auditLog('schedule.reset','Reset the schedule — '+removed+' of '+g.del.length+' documents removed before an error; backup '+name);
+    schedToast('The reset stopped part-way ('+removed+' of '+g.del.length+' removed). The backup '+name+' holds everything.','err');
+    return {ok:false,why:'delete',removed};
+  }
+  try{ await setDoc(doc(db,'dailysched','shiftCatalog'),_WIPE_CATALOG_DOC); }
+  catch(e){
+    auditLog('schedule.reset','Reset the schedule — '+removed+' documents removed; the shift catalog could not be emptied; backup '+name);
+    schedToast('Schedule reset, but the shift catalog could not be emptied. Backup file: '+name+'.','err');
+    return {ok:false,why:'catalog',removed};
+  }
+  auditLog('schedule.reset','Reset the schedule — '+removed+' documents removed; backup '+name);
+  schedToast('Schedule reset. Backup file: '+name+'.');
+  return {ok:true,removed,name};
+}
+let _wipeBusy=false;
+// [158 · §598] Layer 1: the reset sits in a fold that starts closed and closes again after every reset or cancel.
+window.resetFold=function(open){ const b=document.getElementById('resetFoldBody'), a=document.getElementById('resetFoldArrow'); if(!b) return;
+  const on=(open===undefined)?(b.style.display==='none'):!!open; b.style.display=on?'':'none'; if(a) a.innerHTML=on?'&#9662; Hide':'&#9656; Show'; };
+window.wipeStart=async function(){
+  if(_wipeBusy) return;
+  if(!_wipeReady()){ schedToast('The schedule is still loading. Try again in a moment.','err'); return; }
+  const btn=document.getElementById('wipeBtn');
+  _wipeBusy=true; if(btn) btn.disabled=true;
+  try{
+    let g;
+    try{ g=await _wipeGather(); }catch(e){ schedToast('The schedule could not be read in full, so nothing was reset.','err'); return; }
+    if(!_wipePathsCheck(g.del)){ schedToast('Reset refused: the list held something outside the schedule. Nothing was changed.','err'); return; }
+    const go=await schedConfirm({title:'Reset the schedule?',
+      html:'<div>This is a testing tool. It removes every shift, every assignment and every group: everything on the schedule site. Nothing on the vacation sites changes.</div>',
+      ok:'Continue',danger:true});
+    if(go!==true) return;
+    const ans=await schedConfirm({title:'Type reset to confirm',
+      html:'<div>'+_wipeCountsLine(g.del)+'</div><div style="margin-top:8px">A backup file downloads first. If it cannot be made, nothing is reset.</div>',
+      ok:'Reset the schedule',danger:true,input:{placeholder:'reset'},check:v=>String(v||'').replace(/\s+/g,'').toLowerCase()==='reset'});
+    if(typeof ans!=='string'||_wipeNorm(ans)!=='reset') return;
+    await wipeRun(ans,g);
+  }finally{ _wipeBusy=false; if(btn) btn.disabled=false; resetFold(false); }
+};
+window.wipeRunForTest=(answer)=>wipeRun(answer);
+window.wipeGatherForTest=()=>_wipeGather();
 </script>
 </body>
 </html>
