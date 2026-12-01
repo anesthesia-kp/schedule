@@ -13,7 +13,7 @@
   // ever, per browser tab — see index.html's matching comment for why this
   // guard exists (it fixes a real reload-loop incident on the user site).
   var PAGE = 'admin';
-  var BUILD = 159;    // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 160;    // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('../versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -1049,12 +1049,14 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
     <div class="card">
       <div class="card-title secth" onclick="toggleSect('paste')" title="Click to open or close this section"><span class="secta" id="secta_paste">▸</span>Paste a list of shifts</div>
       <div id="sect_paste" style="display:none">
+      <div id="nameCodesBox"></div>
       <div style="font-size:11.5px;color:var(--t2);line-height:1.55;margin-bottom:8px">
         One shift per line, or a table pasted straight from a document. Columns, separated by tabs, commas or spaces:
         <b>label · times · site · family · role · capacity</b> — everything after the label is optional.
         Times are one range (<b>715-1545</b>, <b>7:15-15:45</b>, <b>7:15am-3:45pm</b>) or two columns (<b>0730</b> · <b>1730</b>).
-        A note in brackets after the times sets a staffing rule of 1 person on those days: <b>(Sun)</b>, <b>(M-Sat)</b>, <b>(every Monday)</b>; <b>(as needed)</b> sets none.
+        A note in brackets after the times sets a staffing rule of 1 person on those days: <b>(Sun)</b>, <b>(M-Sat)</b>, <b>(every Monday)</b>, <b>(every 1st/3rd Tuesday)</b>; a shift with no note is weekdays (Mon–Fri); <b>(as needed)</b> sets none.
         <b>(MD)</b>, <b>(CRNA)</b> or <b>(Both)</b> after a name sets its role; a heading such as <b>CRNA Shift Definitions</b> sets it for every shift below.
+        A code in a name (<b>R</b>-D12, <b>OB</b>-D8, D8-<b>Call</b>) gives the shift that site or shift family; the codes are set in the box above.
         A name that matches a shift already in the catalog updates that shift.<br>
         <b>Nothing is written until you have read the preview and pressed the button under it</b> (§3).
       </div>
@@ -1397,6 +1399,7 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
     <div class="row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px">
       <select class="sel" id="dmWhen" style="font-size:12.5px" onchange="onDmWhenChange()"></select>
       <span id="dmDays" style="display:none;gap:3px;flex-wrap:wrap"></span>
+      <span id="dmWeeks" style="display:none;gap:3px;flex-wrap:wrap"></span>
       <label style="font-size:12px;color:var(--t2);display:flex;align-items:center;gap:4px">needs
         <input type="number" class="inp" id="dmNeed" value="1" min="0" max="30" step="1" style="width:60px;padding:5px 6px">
       </label>
@@ -5778,8 +5781,14 @@ const DEMAND_WHENS=[
   {k:'weekends', label:'Weekends (Sat–Sun)'},
   {k:'dow',      label:'Named days of the week'},
   {k:'holidays', label:'Holidays'},
+  {k:'nthdow',   label:'Certain weeks of the month'},   // [160 · §606] e.g. the 1st and 3rd Tuesday
 ];
 const DOW_SHORT=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DOW_LONG=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];   // [160]
+const ORD_TXT=['','1st','2nd','3rd','4th','5th'];
+const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+// [160 · §606] Which time this weekday has come round in its month: days 1–7 are the 1st, 8–14 the 2nd, and so on.
+function weekOfMonth(dt){ return Math.floor((dt.getDate()-1)/7)+1; }
 function demandRules(sh){ return Array.isArray(sh&&sh.demand)?sh.demand:[]; }
 function ruleMatches(r,dt,dk){
   const wd=dt.getDay();
@@ -5789,6 +5798,7 @@ function ruleMatches(r,dt,dk){
     case 'weekends': return wd===0||wd===6;
     case 'dow':      return Array.isArray(r.days)&&r.days.indexOf(wd)>=0;
     case 'holidays': return isHoliday(dk);
+    case 'nthdow':   return Array.isArray(r.days)&&r.days.indexOf(wd)>=0&&Array.isArray(r.weeks)&&r.weeks.indexOf(weekOfMonth(dt))>=0;
     default:         return false;
   }
 }
@@ -5856,6 +5866,8 @@ function ruleText(r){
   const w=DEMAND_WHENS.find(x=>x.k===r.when);
   const when=r.when==='dow'
     ? ((r.days||[]).slice().sort().map(d=>DOW_SHORT[d]).join(', ')||'no days chosen')
+    : r.when==='nthdow'   // [160 · §606] "1st and 3rd Tuesday of the month"
+    ? (andList((r.weeks||[]).slice().sort((a,b)=>a-b).map(n=>ORD_TXT[n]||String(n)))+' '+andList((r.days||[]).slice().sort((a,b)=>a-b).map(d=>DOW_LONG[d]))+' of the month')
     : (w?w.label:r.when);
   const n=ruleMin(r), x=ruleMax(r);
   if(x>n) return when+' → '+n+'–'+x+' people';
@@ -6149,39 +6161,97 @@ const _PASTE_DAYS={su:0,sun:0,sunday:0,sundays:0,m:1,mo:1,mon:1,monday:1,mondays
   w:3,we:3,wed:3,wednesday:3,wednesdays:3,th:4,thu:4,thur:4,thurs:4,thursday:4,thursdays:4,f:5,fr:5,fri:5,friday:5,fridays:5,
   sa:6,sat:6,saturday:6,saturdays:6};
 function pasteDayRule(note){
+  // [160 · §605 §606 §608] A note gives one or more rules: "(every 1st/3rd Tuesday and every Thursday)" is the 1st and
+  // 3rd Tuesday of the month AND every Thursday. Anything not understood sends the whole note to be set by hand.
   const t=String(note||'').toLowerCase().trim();
   if(!t) return null;
   if(/as\s*needed|\bprn\b/.test(t)) return {asNeeded:true};
-  if(/\d|\bother\b|\blast\b|alternat|biweekly|fortnight/.test(t)) return {hand:true};
-  if(/^(every\s*day|daily|all\s*days?)$/.test(t)) return {rule:{when:'daily',min:1}};
-  if(/^(weekdays?|mon(day)?\s*[-–]\s*fri(day)?|m\s*[-–]\s*f)$/.test(t)) return {rule:{when:'weekdays',min:1}};
-  if(/^(weekends?|sat(urday)?\s*[-–]\s*sun(day)?)$/.test(t)) return {rule:{when:'weekends',min:1}};
-  const parts=t.replace(/\b(every|each|only|on|and)\b/g,' ').replace(/\s*[-–]\s*/g,'-').replace(/[,/+;&]/g,' ').split(/\s+/).filter(Boolean);
-  const days=new Set();
-  for(const p of parts){
-    const r=/^([a-z]+)-([a-z]+)$/.exec(p);
-    if(r){
-      const a=_PASTE_DAYS[r[1]], b=_PASTE_DAYS[r[2]];
-      if(a===undefined||b===undefined) return {hand:true};
-      for(let d=a;;d=(d+1)%7){ days.add(d); if(d===b) break; }
-      continue;
+  if(/^(every\s*day|daily|all\s*days?)$/.test(t)) return {rules:[{when:'daily',min:1}]};
+  if(/^(every\s+)?(weekdays?|weeknights?|mon(day)?\s*[-–]\s*fri(day)?|m\s*[-–]\s*f)$/.test(t)) return {rules:[{when:'weekdays',min:1}]};
+  if(/^(every\s+)?(weekends?|sat(urday)?\s*[-–]\s*sun(day)?)$/.test(t)) return {rules:[{when:'weekends',min:1}]};
+  if(/\bother\b|\blast\b|alternat|biweekly|fortnight/.test(t)) return {hand:true};
+  const ORDS={'1st':1,first:1,'2nd':2,second:2,'3rd':3,third:3,'4th':4,fourth:4,'5th':5,fifth:5};
+  const dow=new Set(), nth=[];
+  for(const c0 of t.split(/\s+and\s+|[,;&+]/).map(c=>c.trim()).filter(Boolean)){
+    const words=c0.replace(/\b(every|each|only|on|the|of|month|in)\b/g,' ').replace(/\s*[-–]\s*/g,'-').replace(/\//g,' ').split(/\s+/).filter(Boolean);
+    const weeks=new Set(), days=new Set();
+    for(const p of words){
+      if(ORDS[p]){ weeks.add(ORDS[p]); continue; }
+      const r=/^([a-z]+)-([a-z]+)$/.exec(p);
+      if(r){
+        const a=_PASTE_DAYS[r[1]], b=_PASTE_DAYS[r[2]];
+        if(a===undefined||b===undefined) return {hand:true};
+        for(let d=a;;d=(d+1)%7){ days.add(d); if(d===b) break; }
+        continue;
+      }
+      if(_PASTE_DAYS[p]===undefined) return {hand:true};
+      days.add(_PASTE_DAYS[p]);
     }
-    if(_PASTE_DAYS[p]===undefined) return {hand:true};
-    days.add(_PASTE_DAYS[p]);
+    if(!days.size) return {hand:true};
+    if(weeks.size) nth.push({when:'nthdow',days:[...days].sort((x,y)=>x-y),weeks:[...weeks].sort((x,y)=>x-y),min:1});
+    else for(const d of days) dow.add(d);
   }
-  if(!days.size) return {hand:true};
-  return {rule:{when:'dow',days:[...days].sort((x,y)=>x-y),min:1}};
+  const rules=dow.size?[{when:'dow',days:[...dow].sort((x,y)=>x-y),min:1}]:[];
+  return {rules:rules.concat(nth)};
 }
 window.pasteDayRuleProbe=pasteDayRule;
 // Deliberately forgiving about SHAPE and strict about VALUES: tabs or commas, an optional
 // header, any number of trailing columns missing. A bad time is a rejected ROW with a
 // reason, never a silently coerced value.
+// [160 · rule 17] Characters a copied document carries that the screen hides, read as the plain ones: letter pairs joined
+// into one character ("ﬁ"), look-alike dashes (non-breaking hyphen, minus sign), invisible zero-width marks.
+function pasteClean(raw){
+  return String(raw||'').normalize('NFKC')
+    .replace(/[​-‍⁠﻿­]/g,'')
+    .replace(/[‐‑‒−﹘﹣－]/g,'-');
+}
+window.pasteCleanProbe=pasteClean;
+// [160] A line's cells: split at every tab, and at a comma only outside brackets — "(as needed for Retina Call, may be …)" is one note.
+function pasteCells(line){
+  const out=[]; let cur='', depth=0;
+  for(const ch of String(line)){
+    if(ch==='(') depth++; else if(ch===')'&&depth>0) depth--;
+    if(ch==='\t'||(ch===','&&depth===0)){ out.push(cur); cur=''; continue; }
+    cur+=ch;
+  }
+  out.push(cur);
+  return out.map(c=>c.trim());
+}
+// [160 · §607 §609 §610 §611] Codes in shift names. ONE object in the catalog, saved whole: {sites:{<site>:code},
+// defaultSite, families:{<family key>:code}, famDefault}. Absent → the starting values below; nothing is written on load.
+// Only sites in the site list and families that exist are read, so a code for something removed simply stops counting.
+function nameCodes(){
+  const st=(catalog&&catalog.nameCodes)||null, sites=siteList(), fams=(catalog&&catalog.families)||{};
+  const out={sites:{},defaultSite:'',families:{},famDefault:''};
+  if(st){
+    for(const x of sites) if(st.sites&&st.sites[x]) out.sites[x]=String(st.sites[x]);
+    out.defaultSite=sites.indexOf(st.defaultSite)>=0?st.defaultSite:'';
+    for(const k of Object.keys(fams)) if(st.families&&st.families[k]) out.families[k]=String(st.families[k]);
+    out.famDefault=(st.famDefault&&fams[st.famDefault])?st.famDefault:'';
+    return out;
+  }
+  if(sites.indexOf('Richmond')>=0) out.sites.Richmond='R';
+  if(sites.indexOf('Oakland')>=0) out.defaultSite='Oakland';
+  const ob=Object.keys(fams).find(k=>/^OB\b/i.test(String((fams[k]&&fams[k].label)||'')));
+  if(ob) out.families[ob]='OB';
+  const call=Object.keys(fams).find(k=>/^call$/i.test(String((fams[k]&&fams[k].label)||'')));
+  if(call&&call!==ob) out.families[call]='Call';
+  return out;
+}
+window.nameCodesProbe=nameCodes;
 function parsePasteRows(raw){
   const out=[];
   const heads=[]; let headRole=null;   // [159 · §601] the headings met, and the role the latest one names
-  const lines=String(raw||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const titles=[];   // [160] lines skipped as titles
+  const lines=pasteClean(raw).split(/\r\n|\r|\n/).map(l=>l.trim()).filter(Boolean);
   lines.forEach((line,i)=>{
-    let cells=line.split(/\t|,/).map(c=>c.trim());
+    let cells=pasteCells(line).map(c=>c.replace(/^"+|"+$/g,'').trim());   // [160] a quote mark wrapped round a cell by the copy
+    // [160 · §605] A copied table can carry an empty column between the name and the hours (two tabs). In a TAB line, empty
+    // cells between the name and the first cell with a digit in it are dropped. Comma lines keep every position.
+    if(/\t/.test(line)&&cells.length>2&&cells[1]===''){
+      let k=1; while(k<cells.length&&cells[k]==='') k++;
+      if(k<cells.length&&/\d/.test(cells[k])) cells.splice(1,k-1);
+    }
     // [159] No tab or comma: "N8 2315-745" or "D4 715-1115 (as needed)" — the name, then the range (and its note) at the end.
     if(cells.length===1){
       const m=/^(.*?\S)\s+(\d[\d:.]*\s*(?:am|pm|a|p)?\s*(?:-|–|—|to)\s*\d[\d:.]*\s*(?:am|pm|a|p)?(?:\s*\([^()]*\))?)$/i.exec(line);
@@ -6189,6 +6259,11 @@ function parsePasteRows(raw){
     }
     // Drop a header row whose first cell names a column.
     if(i===0 && /^(label|shift|name)$/i.test(cells[0]||'')) return;
+    // [160] Titles are skipped, not rejected: a line of nothing but punctuation (a stray quote left by a copy), or column titles
+    // with no digits in them ("Shift Name · Shift Hours").
+    if(!/[a-z0-9]/i.test(cells.join(''))){ titles.push(i+1); return; }
+    { const filled=cells.filter(Boolean);
+      if(filled.length>1&&!/\d/.test(line)&&filled.every(c=>/\b(shift|name|hours?|times?|start|end|label|site|family|role|capacity|notes?)\b/i.test(c))){ titles.push(i+1); return; } }
     // [159 · §601] A heading line: no times, the line names the list ("CRNA Shift Definitions", "MD shifts") or is a role on its
     // own ("CRNA", "MD:"). It is not a shift. A role it names marks every shift below it, until the next heading; a row's own
     // role column or "(MD)" after its name still wins. Both tables pasted together each mark their own shifts.
@@ -6226,9 +6301,24 @@ function parsePasteRows(raw){
       row.start=ps.val; row.end=pe.val;
     }
     if(note){ row.note=note; row.dayRule=pasteDayRule(note); }
+    else row.dayRule={rules:[{when:'weekdays',min:1}],dflt:true};   // [160 · §605] no days given: weekdays (Mon–Fri)
     // [159] "OB-D10 (MD)": the role in brackets after the name, when no role column says otherwise. The name stays as written.
     if(!role){ const rm=/\((MD|CRNA|Both)\)\s*$/i.exec(label); if(rm) role=rm[1]; }
     if(!role&&headRole){ role=headRole; row.head=heads.length-1; }   // [159 · §601] from the heading above
+    // [160 · §607 §609 §611] A code is a whole word of the name ("R-D12", "OB-D8", "D8-Call"). A site or family column wins.
+    { const nc=nameCodes();
+      const words=String(label).split(/[\s\-+–—]+/).map(w=>w.replace(/[()]/g,'').toLowerCase()).filter(Boolean);
+      if(!site){
+        const hit=words.map(w=>Object.keys(nc.sites).find(x=>nc.sites[x].toLowerCase()===w)).find(Boolean);
+        if(hit){ site=hit; row.siteCode=nc.sites[hit]; } else if(nc.defaultSite) row.siteDflt=nc.defaultSite;
+      }
+      if(!fam){
+        const hits=[];
+        for(const w of words){ const k=Object.keys(nc.families).find(f=>nc.families[f].toLowerCase()===w); if(k&&hits.indexOf(k)<0) hits.push(k); }
+        if(hits.length){ row.family=hits[0]; row.famCode=nc.families[hits[0]]; if(hits.length>1) row.famAlso=hits.slice(1).map(k=>nc.families[k]); }
+        else if(nc.famDefault) row.famDflt=nc.famDefault;
+      }
+    }
     if(site){
       const match=siteList().find(x=>x.toLowerCase()===site.toLowerCase());
       if(!match){ row.reject='site "'+site+'" is not one of '+siteList().join(' or '); out.push(row); return; }
@@ -6273,6 +6363,7 @@ function parsePasteRows(raw){
     else { seen.set(r.id,r.label); seen.set(r.id+'_line',r.line); }
   }
   out.heads=heads;   // [159 · §601]
+  out.titles=titles;   // [160]
   return out;
 }
 function pastePlan(){
@@ -6282,9 +6373,16 @@ function pastePlan(){
   for(const r of rows){
     if(r.reject){ reject.push(r); continue; }
     const ex=catalog.shifts?.[r.id];
-    if(!ex){ create.push(r); continue; }
-    r.addRule=!!(r.dayRule&&r.dayRule.rule)&&!demandRules(ex).length;          // [159] never replaces rules he set
-    r.keepsRules=!!(r.dayRule&&r.dayRule.rule)&&!!demandRules(ex).length;
+    if(!ex){
+      if(r.site===undefined&&r.siteDflt) r.site=r.siteDflt;          // [160 · §610] the default site
+      if(r.family===undefined&&r.famDflt) r.family=r.famDflt;
+      create.push(r); continue;
+    }
+    // [160] The defaults only fill a shift that has none: a Richmond shift whose name lacks its code is not moved.
+    if(r.site===undefined&&r.siteDflt&&!ex.site) r.site=r.siteDflt;
+    if(r.family===undefined&&r.famDflt&&!ex.family) r.family=r.famDflt;
+    r.addRule=!!(r.dayRule&&r.dayRule.rules)&&!demandRules(ex).length;          // [159] never replaces rules he set
+    r.keepsRules=!!(r.dayRule&&r.dayRule.rules)&&!!demandRules(ex).length;
     if(!doUpdate){ skip.push({...r,why:'already exists, and "update existing" is off'}); continue; }
     // [87] Every field a paste can now carry takes part in before/after, so "already exactly
     // this" stays TRUE — a row that only changes a family must not be reported as no change.
@@ -6299,7 +6397,7 @@ function pastePlan(){
     }
     update.push({...r,before,after,label:ex.label||r.label});
   }
-  return {create,update,skip,reject,heads:rows.heads||[],rows};
+  return {create,update,skip,reject,heads:rows.heads||[],titles:rows.titles||[],rows};
 }
 window.previewPaste=function(){
   const host=document.getElementById('catPastePreview'); if(!host) return;
@@ -6313,12 +6411,14 @@ window.previewPaste=function(){
     +(r.role?' · '+esc(r.role):'')+(r.capacity?' · <svg class="lic" viewBox="0 0 24 24" aria-hidden="true" style="width:1.1em;height:1.1em;vertical-align:-.17em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2A5.5 5.5 0 0 1 22 20"/></svg>'+r.capacity:'')+'</span>';
   // [159] what each note does: a staffing rule, nothing (as needed), or set by hand
   const ruleNote=(r,existing)=>{
-    if(!r.note) return '';
     const d=r.dayRule||{};
-    if(d.rule) return existing&&r.keepsRules?' · <span style="color:var(--t2)">('+esc(r.note)+') — keeps its own staffing rules</span>'
-      :' · staffing: <b>'+esc(ruleText(d.rule))+'</b>';
-    if(d.asNeeded) return ' · <span style="color:var(--t2)">('+esc(r.note)+') — no staffing rule</span>';
-    return ' · <b style="color:#4a1911">set staffing by hand: '+esc(r.note)+'</b>';
+    // [160 · §611] two family codes in one name: the first wins, and the line says which other one it matched
+    const also=(r.famAlso&&r.famAlso.length)?' · <span style="color:var(--t2)">family from '+esc(r.famCode)+' (also matches '+esc(r.famAlso.join(', '))+')</span>':'';
+    if(d.rules) return (existing&&r.keepsRules?' · <span style="color:var(--t2)">'+(r.note?'('+esc(r.note)+') — ':'')+'keeps its own staffing rules</span>'
+      :' · staffing: <b>'+esc(d.rules.map(ruleText).join(' · '))+'</b>')+also;
+    if(!r.note) return also;
+    if(d.asNeeded) return ' · <span style="color:var(--t2)">('+esc(r.note)+') — no staffing rule</span>'+also;
+    return ' · <b style="color:#4a1911">set staffing by hand: '+esc(r.note)+'</b>'+also;
   };
   let h='<div style="margin-top:11px;padding:11px 13px;border:1px solid var(--b1);border-radius:10px;background:var(--s2)">';
   // [159 · §601] each heading, and the shifts below it that it marked
@@ -6329,7 +6429,8 @@ window.previewPaste=function(){
   }).join('');
   h+='<div style="font-weight:800;font-size:12.5px;margin-bottom:8px">This paste: '
     +[p.create.length?p.create.length+' new':'',p.update.length?p.update.length+' changed':'',p.skip.length?p.skip.length+' left alone':'',p.reject.length?p.reject.length+' rejected':'']
-      .filter(Boolean).join(' · ')+'</div>'+headLines;
+      .filter(Boolean).join(' · ')+'</div>'+headLines
+    +((p.titles&&p.titles.length)?'<div style="font-size:12px;padding:2px 0;color:var(--t2)">Skipped as titles: line'+(p.titles.length===1?' ':'s ')+p.titles.join(', ')+'</div>':'');   // [160]
   if(p.create.length) h+='<div style="margin-bottom:7px">'+t('NEW','#e2ddd1;color:#1f2329')+'</div>'
     +p.create.map(r=>'<div style="font-size:12px;padding:2px 0">'+fmt(r)+ruleNote(r,false)+'</div>').join('');
   if(p.update.length) h+='<div style="margin:9px 0 5px">'+t('CHANGED','#fbf3d9;color:#4a4f5a')+'</div>'
@@ -6343,7 +6444,7 @@ window.previewPaste=function(){
     +p.skip.map(r=>'<div style="font-size:11.5px;color:var(--t2);padding:2px 0">'+esc(r.label)+' — '+esc(r.why)+'</div>').join('');
   if(p.reject.length) h+='<div style="margin:9px 0 5px">'+t('REJECTED','#efe9e8;color:#4a1911')+'</div>'
     +p.reject.map(r=>'<div style="font-size:11.5px;color:#4a1911;padding:2px 0">line '+r.line+': <b>'+esc(r.label||r.raw)+'</b> — '+esc(r.reject)+'</div>').join('');
-  h+='<div style="font-size:11.5px;color:var(--t2);margin-top:9px">Rejected rows are skipped; everything else still goes through. A day note sets a staffing rule of 1 person only on a new shift, or on one that has no staffing rules yet; a note marked <b>set staffing by hand</b> is not a rule this page can hold.</div>';
+  h+='<div style="font-size:11.5px;color:var(--t2);margin-top:9px">Rejected rows are skipped; everything else still goes through. A line with no day note is weekdays (Mon–Fri). A staffing rule of 1 person is set only on a new shift, or on one that has no staffing rules yet; a note marked <b>set staffing by hand</b> is not a rule this page can hold.</div>';
   if(p.create.length||p.update.length)
     h+='<div style="margin-top:11px"><button class="btn btn-primary" style="font-size:12.5px" onclick="applyPaste()">Apply — '
       +[p.create.length?'add '+p.create.length:'',p.update.length?'change '+p.update.length:''].filter(Boolean).join(' and ')+'</button></div>';
@@ -6358,9 +6459,9 @@ window.applyPaste=async function(){
     html:dlgText((p.create.length?'ADD '+p.create.length+' new shift'+(p.create.length===1?'':'s')+': '+p.create.map(r=>r.label).join(', ')+'\n\n':'')
     +(p.update.length?'CHANGE the times or site of '+p.update.length+': '+p.update.map(r=>r.label).join(', ')+'\n\n':'')
     +(p.reject.length?p.reject.length+' rejected row'+(p.reject.length===1?'':'s')+' will be skipped.\n\n':'')
-    +(()=>{ const withRule=[...p.create,...p.update].filter(r=>r.dayRule&&r.dayRule.rule&&(p.create.includes(r)||r.addRule));
+    +(()=>{ const withRule=[...p.create,...p.update].filter(r=>r.dayRule&&r.dayRule.rules&&(p.create.includes(r)||r.addRule));
             const byHand=[...p.create,...p.update].filter(r=>r.dayRule&&r.dayRule.hand);
-            return (withRule.length?'STAFFING RULES from their notes: '+withRule.map(r=>r.label+' ('+ruleText(r.dayRule.rule)+')').join(', ')+'\n\n':'No staffing rules are added.\n\n')
+            return (withRule.length?'STAFFING RULES: '+withRule.map(r=>r.label+' ('+r.dayRule.rules.map(ruleText).join(' · ')+')').join(', ')+'\n\n':'No staffing rules are added.\n\n')
               +(byHand.length?'Set staffing by hand (the note is not a rule this page can hold): '+byHand.map(r=>r.label+' ('+r.note+')').join(', '):''); })())}))) return;
   const patch={};
   let order=Math.max(0,...Object.values(catalog.shifts||{}).map(x=>x.order??0));
@@ -6371,7 +6472,7 @@ window.applyPaste=async function(){
     const famCol=r.family?((catalog.families&&catalog.families[r.family]&&catalog.families[r.family].color)||PALETTE[0]):PALETTE[0];
     patch['shifts.'+r.id]={label:r.label,kind:'day',color:famCol,family:r.family||'',role:r.role||'',order,
       capacity:r.capacity||1,start:r.start||'',end:r.end||'',timesProvisional:false,site:r.site||''};
-    if(r.dayRule&&r.dayRule.rule) patch['shifts.'+r.id].demand=[r.dayRule.rule];   // [159 · §600]
+    if(r.dayRule&&r.dayRule.rules) patch['shifts.'+r.id].demand=r.dayRule.rules.slice();   // [159 · §600 · 160]
   }
   for(const r of p.update){
     patch['shifts.'+r.id+'.start']=r.after.start;
@@ -6385,7 +6486,7 @@ window.applyPaste=async function(){
     }
     if(r.after.role!==r.before.role) patch['shifts.'+r.id+'.role']=r.after.role;
     if(r.after.capacity!==r.before.capacity) patch['shifts.'+r.id+'.capacity']=r.after.capacity;
-    if(r.addRule) patch['shifts.'+r.id+'.demand']=[r.dayRule.rule];   // [159 · §600] only where it had none
+    if(r.addRule) patch['shifts.'+r.id+'.demand']=r.dayRule.rules.slice();   // [159 · §600] only where it had none
   }
   try{
     await mergeFields(catalogRef,patch);
@@ -6483,6 +6584,8 @@ window.openDemand=function(id){
   w.innerHTML=DEMAND_WHENS.map(x=>'<option value="'+x.k+'">'+esc(x.label)+'</option>').join('');
   const dd=document.getElementById('dmDays');
   dd.innerHTML=DOW_SHORT.map((n,i)=>'<label class="tp" style="cursor:pointer"><input type="checkbox" value="'+i+'" style="margin-right:4px">'+n+'</label>').join('');
+  const dw=document.getElementById('dmWeeks');   // [160 · §606] which weeks of the month
+  if(dw) dw.innerHTML='<span style="font-size:12px;color:var(--t2);align-self:center">in the</span>'+[1,2,3,4,5].map(n=>'<label class="tp" style="cursor:pointer"><input type="checkbox" value="'+n+'" style="margin-right:4px">'+ORD_TXT[n]+'</label>').join('')+'<span style="font-size:12px;color:var(--t2);align-self:center">week of the month</span>';
   onDmWhenChange();
   renderDemand();
   document.getElementById('demandModal').classList.add('on');
@@ -6490,7 +6593,8 @@ window.openDemand=function(id){
 window.closeDemand=function(){ document.getElementById('demandModal').classList.remove('on'); dmShift=null; };
 window.onDmWhenChange=function(){
   const v=document.getElementById('dmWhen').value;
-  document.getElementById('dmDays').style.display=(v==='dow')?'inline-flex':'none';
+  document.getElementById('dmDays').style.display=(v==='dow'||v==='nthdow')?'inline-flex':'none';
+  const dw=document.getElementById('dmWeeks'); if(dw) dw.style.display=(v==='nthdow')?'inline-flex':'none';   // [160]
 };
 function renderDemand(){
   if(!dmShift) return;
@@ -6551,7 +6655,9 @@ window.dmAddRule=async function(){
   const min=Math.max(0,Math.min(30,parseInt(document.getElementById('dmNeed').value,10)||0));
   const maxRaw=String((document.getElementById('dmMax')||{}).value||'').trim();
   const days=[...document.querySelectorAll('#dmDays input:checked')].map(x=>Number(x.value));
-  if(when==='dow'&&!days.length){ schedToast('Tick at least one day of the week','err'); return; }
+  if((when==='dow'||when==='nthdow')&&!days.length){ schedToast('Tick at least one day of the week','err'); return; }
+  const weeks=[...document.querySelectorAll('#dmWeeks input:checked')].map(x=>Number(x.value));   // [160 · §606]
+  if(when==='nthdow'&&!weeks.length){ schedToast('Tick at least one week of the month','err'); return; }
   // [103a] The ceiling is optional. A ceiling BELOW the minimum is refused rather than quietly
   // clamped — silently rewriting what he typed is how a rule ends up meaning something he
   // never asked for.
@@ -6560,7 +6666,8 @@ window.dmAddRule=async function(){
     max=Math.max(0,Math.min(60,parseInt(maxRaw,10)||0));
     if(max<min){ schedToast('The ceiling cannot be lower than the number needed','err'); return; }
   }
-  const r={when,min}; if(max!==null&&max>min) r.max=max; if(when==='dow') r.days=days;
+  const r={when,min}; if(max!==null&&max>min) r.max=max; if(when==='dow'||when==='nthdow') r.days=days;
+  if(when==='nthdow') r.weeks=weeks;
   const rules=[...demandRules(catalog.shifts?.[dmShift]||{}),r];
   if(await saveDemand(rules,'added "'+ruleText(r)+'"')) renderDemand();
 };
@@ -6928,7 +7035,59 @@ function catRowsHtml(list,famHead){
   return out;
 }
 
+// [160 · §607 §609 §610 §611] The "Codes in shift names" box, above the paste. Not rebuilt while he is typing in it.
+function renderNameCodes(){
+  const box=document.getElementById('nameCodesBox'); if(!box) return;
+  if(box.contains(document.activeElement)) return;
+  const nc=nameCodes(), sites=siteList();
+  const fams=Object.entries((catalog&&catalog.families)||{}).sort((a,b)=>String(a[1].label||a[0]).localeCompare(String(b[1].label||b[0])));
+  const inp=(kind,key,val)=>'<input class="inp" data-code="'+esc(kind+':'+key)+'" maxlength="8" value="'+esc(val||'')+'" placeholder="no code" style="width:74px;padding:3px 6px;font-size:12px" onchange="setNameCode('+jsArg(kind)+','+jsArg(key)+',this.value)">';
+  const item=(label,html)=>'<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;margin:0 12px 5px 0">'+esc(label)+' '+html+'</label>';
+  const sel=(kind,cur,opts)=>'<select class="sel" data-code="'+esc(kind)+'" style="font-size:12px" onchange="setNameCode('+jsArg(kind)+',\'\',this.value)">'
+    +'<option value=""'+(!cur?' selected':'')+'>leave as is</option>'
+    +opts.map(([v,l])=>'<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>';
+  const head=t=>'<span style="font-size:10px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-right:8px">'+t+'</span>';
+  box.innerHTML='<div style="padding:9px 11px;border:1px solid var(--b1);border-radius:10px;background:var(--s2);margin-bottom:10px">'
+    +'<div style="font-weight:800;font-size:12px;margin-bottom:4px">Codes in shift names</div>'
+    +'<div style="font-size:11.5px;color:var(--t2);margin-bottom:7px;line-height:1.5">A code is a whole word in a shift\'s name: <b>R</b>-D12, <b>OB</b>-D8, D8-<b>Call</b>. A pasted shift gets the site or shift family its code names. A name with no site code gets the default site.</div>'
+    +'<div style="margin-bottom:3px">'+head('Sites')
+      +sites.map(x=>item(x,inp('site',x,nc.sites[x]))).join('')
+      +item('Default site:',sel('defaultSite',nc.defaultSite,sites.map(x=>[x,x])))+'</div>'
+    +'<div>'+head('Shift families')
+      +(fams.length?fams.map(([k,f])=>item(f.label||k,inp('family',k,nc.families[k]))).join(''):'<span style="font-size:11.5px;color:var(--t3);margin-right:12px">No shift families yet.</span>')
+      +item('No code:',sel('famDefault',nc.famDefault,fams.map(([k,f])=>[k,f.label||k])))+'</div>'
+    +'</div>';
+}
+window.renderNameCodes=renderNameCodes;
+window.setNameCode=async function(kind,key,val){
+  const box=document.getElementById('nameCodesBox');
+  const redraw=()=>{ if(box&&box.contains(document.activeElement)) document.activeElement.blur(); renderNameCodes(); };
+  if(catLockedRefuse()){ redraw(); return; }
+  const nc=JSON.parse(JSON.stringify(nameCodes()));
+  const v=String(val==null?'':val).trim();
+  let what='';
+  if(kind==='site'||kind==='family'){
+    if(v&&!/^[A-Za-z0-9]{1,8}$/.test(v)){ schedToast('A code is letters or numbers, up to 8 of them','err'); redraw(); return; }
+    const others=[...Object.entries(nc.sites).filter(([x])=>!(kind==='site'&&x===key)).map(([,c])=>c),
+                  ...Object.entries(nc.families).filter(([x])=>!(kind==='family'&&x===key)).map(([,c])=>c)];
+    if(v&&others.some(c=>String(c).toLowerCase()===v.toLowerCase())){ schedToast('"'+v+'" is already the code for something else','err'); redraw(); return; }
+    const bag=kind==='site'?nc.sites:nc.families;
+    const name=kind==='site'?key:famLabelOf(key);
+    if(v) bag[key]=v; else delete bag[key];
+    what=(kind==='site'?'Site ':'Shift family ')+name+': '+(v?'code '+v:'no code');
+  } else if(kind==='defaultSite'){ nc.defaultSite=v; what='Default site: '+(v||'leave as is'); }
+  else if(kind==='famDefault'){ nc.famDefault=v; what='Shift family for a name with no code: '+(v?famLabelOf(v):'leave as is'); }
+  else return;
+  try{
+    await mergeFields(catalogRef,{nameCodes:nc});
+    auditLog('shift.codes','Codes in shift names — '+what);
+    schedToast('Saved — '+what,'ok');
+  }catch(e){ schedToast('Could not save that: '+((e&&e.code)||(e&&e.message)||'unknown error'),'err'); }
+  if(!(box&&box.contains(document.activeElement))) renderNameCodes();
+};
+
 function renderCatalog(){
+  renderNameCodes();   // [160]
   const el=document.getElementById('catList'); if(!el) return;
   // [55] DO NOT REBUILD THIS LIST WHILE THE ADMIN IS WORKING IN IT.
   //
@@ -8372,7 +8531,7 @@ function renderQuotas(){
             : '<div style="font-size:11.5px;color:#4a4f5a">No total yet — this quota reports nothing until one rule is added.</div>')
         +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px">'
           +'<select class="sel" id="qtaWhen_'+esc(key)+'" style="font-size:12.5px">'
-            +DEMAND_WHENS.map(w=>'<option value="'+esc(w.k)+'">'+esc(w.label)+'</option>').join('')+'</select>'
+            +DEMAND_WHENS.filter(w=>w.k!=='nthdow').map(w=>'<option value="'+esc(w.k)+'">'+esc(w.label)+'</option>').join('')+'</select>'
           +'<span style="font-size:12px;color:var(--t2)">'+DOW_SHORT.map((d,i)=>
               '<label style="margin-right:5px"><input type="checkbox" class="qtadow_'+esc(key)+'" value="'+i+'"> '+d+'</label>').join('')+'</span>'
           +'<label style="font-size:12px;color:var(--t2);display:flex;align-items:center;gap:4px">needs'
