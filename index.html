@@ -18,7 +18,7 @@
   // real incident: the tab's favicon/refresh icon flickered continuously
   // and the page never became interactive.
   var PAGE = 'index';
-  var BUILD = 56;      // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 57;      // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -57,13 +57,7 @@
     }catch(e){}
     setInterval(chk, 5*60*1000); chk();
   })();
-  // [41 · RA-6 V-16] The build number, where anyone reporting a problem can read it.
-  // It comes from `var BUILD` above — never a second copy typed by hand, which would
-  // drift the first time one of the two was bumped and the other was not.
-  (function(){
-    function stamp(){ var b=document.getElementById('buildStamp'); if(b) b.textContent='build '+BUILD; }
-    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',stamp); else stamp();
-  })();
+  // [57 · SQ-12 · §641] The page shows no build number; `var BUILD` above is the page's number (versions.json beside it).
 </script>
 <script>
 /* Autofill kill-switch — the browser must NEVER auto-fill a saved value (e.g. a
@@ -111,9 +105,8 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--t1);font-family:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px}
-.top{background:var(--s1);border-bottom:1px solid var(--b1);padding:14px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:50}
+.top{background:var(--s1);border-bottom:1px solid var(--b1);padding:14px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .top h1{font-size:17px;font-weight:800;letter-spacing:.01em}
-.top .sub{font-size:12px;color:var(--t2)}
 .wrap{max-width:1500px;margin:0 auto;padding:18px 22px 60px}
 .card{background:var(--s1);border:1px solid var(--b1);border-radius:12px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(31,35,41,.04)}
 .card-title{font-size:12px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
@@ -207,6 +200,13 @@ table.grid th.stick1{background:var(--s2);z-index:3}
 .usernav a:hover{background:var(--s2)}
 .usernav a.on{color:var(--blue);border-left-color:var(--blue);background:var(--s2)}
 .usernav .navbadge{display:inline-block;background:var(--red);color:#ffffff;font-size:10px;font-weight:800;border-radius:9px;padding:0 6px;margin-left:2px}
+/* [57 · SQ-12 · §641] THE ☰ — in a narrow window (700 px or less) the page list opens from the ☰ at the top right, in the vacation
+   staff page's look (its .tm-* rules, staff 227). Over 700 px the ☰ and the list's Sign out item are hidden: the sidebar shows every
+   page and Sign out is in the header. */
+#menuBtn{display:none}
+.usernav a.nav-phone{display:none}
+.tm-count{display:inline-block;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#5c1f15;color:#ffffff;font-size:.72rem;font-weight:700;line-height:18px;text-align:center}
+.tm-count[hidden]{display:none!important}
 .content{flex:1;min-width:0}
 .panel{display:none}
 .panel.on{display:block}
@@ -252,13 +252,26 @@ table.grid th.stick1{background:var(--s2);z-index:3}
   /* [132 · RA-6 V-2] A picker is as wide as its longest option unless it is told otherwise —
      the My Requests shift picker was 9px wider than a 390px screen on its own. */
   .sel,.inp{max-width:100%}
-  /* [50 · §135] "no text where you need to swipe" — the tab strip was the last thing on the phone
-     that scrolled sideways (725px of tabs in a 390px screen, "Changes" off the edge). It WRAPS now:
-     as many tabs as fit per row, the rest on the next, nothing hidden, nothing to swipe. */
-  .usernav{width:100%;display:flex;flex-wrap:wrap;overflow:visible;border-right:none;border-bottom:1px solid var(--b1);padding:6px 8px;gap:2px}
-  .usernav a{flex:1 1 30%;text-align:center;border-left:none;border-bottom:3px solid transparent;padding:8px 6px;white-space:nowrap}
-  .usernav a.on{border-left:none;border-bottom-color:var(--blue)}
+  /* [57 · SQ-12 · §641] THE ☰ in place of the tab strip. Header line 1: the title and the ☰; line 2: the e-mail and the name
+     (Sign out is the list's last item). The list (.usernav.open) sits under the ☰, right-aligned, above the page (z 600); the
+     current page shaded; each page's number on its item, the three added up on the ☰. */
+  .top{padding:10px 16px;gap:4px 10px}
+  .top h1{flex:0 0 calc(100% - 58px)}
+  .top .top-gap,.top .top-signout{display:none}
+  #menuBtn{display:flex;position:relative;width:44px;height:44px;padding:0;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--rd-line2);background:var(--rd-surface);color:var(--rd-ink);font-size:1.15rem;line-height:1;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #menuBtn[aria-expanded="true"]{background:var(--rd-ink);color:#ffffff;border-color:var(--rd-ink)}
+  #menuBtn>.tm-count{position:absolute;top:-6px;right:-6px}
+  .app .usernav:not(.open){display:none!important}
+  body .app .usernav.open{display:flex!important;flex-direction:column;flex-wrap:nowrap;position:fixed;right:16px;top:var(--menu-top,100px);z-index:600;width:auto;min-width:220px;max-width:calc(100vw - 32px);max-height:calc(100vh - var(--menu-top,100px) - 12px);overflow-y:auto;background:#ffffff!important;border:0!important;border-radius:16px;padding:6px;gap:0;box-shadow:0 1px 2px rgba(31,35,41,.08),0 12px 30px -12px rgba(31,35,41,.28),0 0 0 1px rgba(31,35,41,.06)}
+  body .app .usernav.open a{flex:none!important;display:flex!important;align-items:center;text-align:left!important;white-space:nowrap;margin:0!important;padding:12px 14px!important;min-height:44px;font-size:.95rem;font-weight:600;color:var(--rd-ink)!important;border:0!important;border-radius:10px!important;background:transparent!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  body .app .usernav.open a.on{background:var(--rd-tint)!important;font-weight:800}
+  body .app .usernav.open a.nav-last{margin-top:6px!important;position:relative}
+  body .app .usernav.open a.nav-last::before{content:"";position:absolute;left:10px;right:10px;top:-4px;border-top:1px solid var(--rd-line)}
+  body .app .usernav.open a:hover,body .app .usernav.open a:focus-visible{background:var(--rd-tint)!important;outline:none}
+  body .app .usernav.open{overscroll-behavior:contain}
+  body .app .usernav.open .navbadge{min-width:18px;height:18px;padding:0 5px;margin-left:8px;border-radius:9px;background:#5c1f15;color:#ffffff;font-size:.72rem;font-weight:700;line-height:18px;text-align:center;box-sizing:border-box}
 }
+@media (max-width:700px) and (prefers-reduced-motion:no-preference){ body .app .usernav.open{animation:tmIn .12s ease-out} @keyframes tmIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}} }
 
 /* ── reCAPTCHA badge [build 33] ────────────────────────────────────────────────
    NO RULE HERE, DELIBERATELY. Firebase App Check renders the reCAPTCHA v3 badge inside
@@ -278,23 +291,22 @@ table.grid th.stick1{background:var(--s2);z-index:3}
 <body>
 <div class="top">
   <h1>Daily Schedule</h1>
-  <span class="sub">Anesthesia — call, shifts, days off &amp; vacation</span>
-  <span style="margin-left:auto"></span>
+  <span class="top-gap" style="margin-left:auto"></span>
+  <button type="button" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="userNav" onclick="toggleMenu(event)">☰<span class="tm-count" id="menuCount" aria-hidden="true" hidden></span></button><!-- [57 · SQ-12 · §641] narrow windows only; the number is the three page numbers added up (_menuCountPaint) -->
   <span id="whoamiEmail" style="font-size:12px;color:var(--t3);word-break:break-all"></span>
   <span id="whoami" style="font-size:12px;color:var(--t2);font-weight:700;background:rgba(31,35,41,.06);padding:2px 8px;border-radius:7px"></span>
-  <span id="buildStamp" title="Which version of this page you are looking at — quote it if you report a problem" style="font-size:11px;color:var(--t3);font-family:var(--mono)"></span>
-  <button class="btn btn-ghost" style="font-size:12px" onclick="switchUser()">Sign out</button>
-  <a class="btn" style="text-decoration:none;font-size:12px" href="https://anesthesia-kp.github.io/vacation/" target="_blank" rel="noopener">Vacation Auction →</a>
+  <button class="btn btn-ghost top-signout" style="font-size:12px" onclick="switchUser()">Sign out</button>
 </div>
 
 <div class="app">
-  <nav class="usernav">
-    <a onclick="nav('home',this)" class="on">Home</a>
-    <a onclick="nav('full',this)">Full Schedule</a>
-    <a onclick="nav('open',this)">Open Shifts</a>
-    <a onclick="nav('requests',this)">My Requests <span class="navbadge" id="reqNavBadge" style="display:none"></span></a>
-    <a onclick="nav('swaps',this)">My Swaps <span class="navbadge" id="swapNavBadge" style="display:none"></span></a>
-    <a onclick="nav('changes',this)">Changes <span class="navbadge" id="chgNavBadge" style="display:none"></span></a>
+  <nav class="usernav" id="userNav">
+    <a role="menuitem" tabindex="0" onclick="nav('home',this)" class="on">Home</a>
+    <a role="menuitem" tabindex="0" onclick="nav('full',this)">Full Schedule</a>
+    <a role="menuitem" tabindex="0" onclick="nav('open',this)">Open Shifts</a>
+    <a role="menuitem" tabindex="0" onclick="nav('requests',this)">My Requests <span class="navbadge" id="reqNavBadge" style="display:none"></span></a>
+    <a role="menuitem" tabindex="0" onclick="nav('swaps',this)">My Swaps <span class="navbadge" id="swapNavBadge" style="display:none"></span></a>
+    <a role="menuitem" tabindex="0" onclick="nav('changes',this)">Changes <span class="navbadge" id="chgNavBadge" style="display:none"></span></a>
+    <a role="menuitem" tabindex="0" class="nav-phone nav-last" onclick="menuSignOut()">Sign out</a><!-- [57 · SQ-12] in the ☰ list only (narrow windows) -->
   </nav>
   <div class="content"><div class="wrap">
     <!-- [49 · RA-6 S-11] the one place a failed READ is reported; hidden until one fails -->
@@ -661,7 +673,76 @@ window.nav=function(id,el){
   document.getElementById('panel-'+id).classList.add('on');
   document.querySelectorAll('.usernav a').forEach(a=>a.classList.remove('on'));
   if(el) el.classList.add('on');
+  _menuClose(false);   // [57 · SQ-12] a pick closes the ☰ list
+  _navScrollTop();     // [57 · §595] every page opens at its top
 };
+// [57 · §595] The window, the document and the page column all go back to the top (the admin page's _navScrollTop, admin 158).
+function _navScrollTop(){
+  try{ window.scrollTo({top:0,left:0,behavior:'instant'}); }catch(_){ try{ window.scrollTo(0,0); }catch(__){} }
+  try{ if(document.scrollingElement) document.scrollingElement.scrollTop=0; }catch(_){}
+  try{ document.documentElement.scrollTop=0; document.body.scrollTop=0; }catch(_){}
+  try{ const c=document.querySelector('.content'); if(c) c.scrollTop=0; }catch(_){}
+}
+// [57 · SQ-12 · §641] THE ☰ (narrow window). The page list (.usernav) opens under the ☰ with the class "open" (the CSS
+// places it); it closes on a pick (nav), a tap or click outside it, focus moving outside it and the ☰, and Escape (focus back
+// on the ☰). Over 700 px the ☰ is hidden and the list is the sidebar. Display only: nothing here reads or writes Firestore.
+function _menuEls(){ return { l: document.getElementById('userNav'), b: document.getElementById('menuBtn') }; }
+function _menuPlace(){ const {l,b}=_menuEls(); if(!l||!b) return; l.style.setProperty('--menu-top', Math.round(b.getBoundingClientRect().bottom+6)+'px'); }
+function _menuClose(focusBtn){
+  const {l,b}=_menuEls(); if(!l||!l.classList.contains('open')) return;
+  l.classList.remove('open');
+  if(b){ b.setAttribute('aria-expanded','false'); if(focusBtn){ try{ b.focus({preventScroll:true}); }catch(_){} } }
+}
+window.toggleMenu=function(ev){
+  const {l,b}=_menuEls(); if(!l||!b) return;
+  if(l.classList.contains('open')){ _menuClose(false); return; }
+  _menuPlace(); l.classList.add('open'); b.setAttribute('aria-expanded','true');
+  const f=l.querySelector('a'); if(f){ try{ f.focus({preventScroll:true}); }catch(_){} }   // [57 · fix 1] focus on the first item
+};
+// Sign out from the list: the list closes first (it sits above the sign-in screen), then the header's own Sign out runs.
+window.menuSignOut=function(){ _menuClose(false); window.switchUser(); };
+// The ☰ number: the numbers on My Requests, My Swaps and Changes added up (each item keeps its own). Painted after each of
+// the three is set (renderMyRequests, renderMySwaps, renderChanges).
+function _menuCountPaint(){
+  try{
+    let n=0;
+    for(const id of ['reqNavBadge','swapNavBadge','chgNavBadge']){ const e=document.getElementById(id); if(e&&e.style.display!=='none') n+=Number(e.textContent)||0; }
+    const c=document.getElementById('menuCount');
+    if(c){ const t=n>0?String(n):''; if(c.textContent!==t) c.textContent=t; if(c.hidden!==!(n>0)) c.hidden=!(n>0); }
+    const b=document.getElementById('menuBtn'); if(b){ const lb=n>0?('Menu, '+n+' waiting'):'Menu'; if(b.getAttribute('aria-label')!==lb) b.setAttribute('aria-label',lb); }
+  }catch(_){}
+}
+// A tap or click outside the list and the ☰ closes it — heard in the capture phase, so a control that stops its click still closes it.
+document.addEventListener('click',ev=>{
+  const {l,b}=_menuEls(); if(!l||!l.classList.contains('open')) return;
+  const t=ev&&ev.target; if(t&&(l.contains(t)||(b&&b.contains(t)))) return;
+  _menuClose(false);
+},true);
+// Focus moving to something outside the ☰ and its list closes it. Focus going nowhere is left to the click.
+document.addEventListener('focusout',ev=>{
+  const {l,b}=_menuEls(); if(!l||!l.classList.contains('open')) return;
+  const to=ev&&ev.relatedTarget; if(!to||l.contains(to)||(b&&b.contains(to))) return;
+  _menuClose(false);
+});
+document.addEventListener('keydown',ev=>{ if(ev&&ev.key==='Escape') _menuClose(true); });
+document.addEventListener('keydown',ev=>{
+  if(!ev||(ev.key!=='Enter'&&ev.key!==' '&&ev.key!=='Spacebar')||ev.altKey||ev.ctrlKey||ev.metaKey) return;
+  const t=ev.target, a=t&&t.closest?t.closest('#userNav a'):null; if(!a) return;
+  ev.preventDefault(); a.click();
+});
+function _menuRoleSync(){
+  const {l}=_menuEls(); if(!l) return;
+  if(window.matchMedia('(max-width:700px)').matches){ if(l.getAttribute('role')!=='menu') l.setAttribute('role','menu'); }
+  else if(l.hasAttribute('role')) l.removeAttribute('role');
+}
+_menuRoleSync();
+// The list follows the ☰ when the page scrolls under it; a window widened past 700 px closes it (the sidebar takes over).
+window.addEventListener('scroll',()=>{ const {l}=_menuEls(); if(l&&l.classList.contains('open')) _menuPlace(); },{passive:true});
+window.addEventListener('resize',()=>{
+  _menuRoleSync();
+  const {l}=_menuEls(); if(!l||!l.classList.contains('open')) return;
+  if(window.matchMedia('(max-width:700px)').matches) _menuPlace(); else _menuClose(false);
+});
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // [131 · RA-6 S-2] EVERY INLINE HANDLER ARGUMENT GOES THROUGH THIS. Copied byte-for-byte from
@@ -1158,6 +1239,7 @@ window.withdrawSwap=async function(id){
 function renderMyRequests(){
   const badge=document.getElementById('reqNavBadge');
   if(badge&&me){ const n=(requests.list||[]).filter(r=>r.user===me&&r.status==='pending').length; badge.textContent=n||''; badge.style.display=n?'inline-block':'none'; }
+  if(typeof _menuCountPaint==='function') _menuCountPaint();   // [57 · SQ-12] the ☰ number
   const el=document.getElementById('myReqList'); if(!el||!me) return;
   const mine=(requests.list||[]).filter(r=>r.user===me).sort((a,b)=>b.ts-a.ts);
   const typeLbl={shift:'Shift request',dayoff:'Day off',nocall:'No call',claim:'Open-shift claim',other:'Other'};
@@ -1217,6 +1299,7 @@ function renderMySwaps(){
     const n=readable.filter(s=>s.type==='3way'?my3wayTurn(s):(s.to===me&&s.status==='pending_target')).length;
     badge.textContent=n||''; badge.style.display=n?'inline-block':'none';
   }
+  if(typeof _menuCountPaint==='function') _menuCountPaint();   // [57 · SQ-12] the ☰ number
   const el=document.getElementById('mySwapList'); if(!el||!me) return;
   const mine=readable.filter(s=>s.type==='3way'?s.participants.includes(me):(s.from===me||s.to===me)).sort((a,b)=>b.ts-a.ts);
   const statusHtml2=s=>{
@@ -1587,6 +1670,7 @@ function renderChanges(){
   const seen=chgSeenAt();
   const unread=myChanges.filter(c=>chgAt(c)>seen).length;
   if(badge){ badge.textContent=unread?String(unread):''; badge.style.display=unread?'':'none'; }
+  if(typeof _menuCountPaint==='function') _menuCountPaint();   // [57 · SQ-12] the ☰ number
   if(!el) return;
   if(!myChanges.length){ el.innerHTML='<div style="font-size:12px;color:var(--t3)">Nothing has changed for you yet.</div>'; return; }
   el.innerHTML=myChanges.slice(0,100).map(c=>{
@@ -1760,6 +1844,7 @@ window.quickSignIn=async function(){
   }
 };
 window.switchUser=function(){
+  if(typeof _menuClose==='function') _menuClose(false);   // [57 · fix 1] the ☰ list closes first
   me=null; try{ localStorage.removeItem('schedUser'); }catch(_){}
   _schedRemembered=null;
   document.getElementById('signGate').style.display='flex';
