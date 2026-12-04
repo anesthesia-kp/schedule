@@ -13,7 +13,7 @@
   // ever, per browser tab — see index.html's matching comment for why this
   // guard exists (it fixes a real reload-loop incident on the user site).
   var PAGE = 'admin';
-  var BUILD = 166;    // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 169;    // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('../versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -536,19 +536,22 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
   <a onclick="nav('coverage',this)">Coverage</a>
   </div></div>
   <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Setup</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
+  <!-- [168 · §648 M1] His order: Users, the shifts, Groups before Shift Eligibility (which names groups), Quotas, Rules, Request Types, Reset last. -->
+  <a onclick="nav('users',this)">Users</a>
   <a onclick="nav('catalog',this)">Shift Catalog</a>
   <a onclick="nav('families',this)">Shift Families</a>
+  <a onclick="nav('groups',this)">Groups</a>
   <a onclick="nav('elig',this)">Shift Eligibility</a>
   <a onclick="nav('quotas',this)">Quotas</a>
   <a onclick="nav('rules',this)">Rules</a>
   <a onclick="nav('reqtypes',this)">Request Types</a>
-  <a onclick="nav('groups',this)">Groups</a>
-  <a onclick="nav('users',this)">Users</a>
   <a onclick="nav('wipe',this)">Reset Schedule</a>
   </div></div>
   <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Records</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a onclick="nav('audit',this)">Audit Log</a>
+  <a onclick="nav('maillog',this)">E-mail Log</a><!-- [169 · §648 E1] -->
   <a onclick="nav('feeds',this)">Calendar Feeds</a>
+  <a onclick="nav('filesizes',this)">File Sizes</a><!-- [168 · §648 F1] -->
   </div></div>
   <div class="nav-grp"><button type="button" class="nav-head" aria-expanded="false" onclick="navGroup(this)"><span class="nav-section">Other Systems</span><span class="nav-chev" aria-hidden="true">&#9656;</span></button><div class="nav-items">
   <a href="https://anesthesia-kp.github.io/vacation/admin/" target="_blank" rel="noopener">Vacation Auction Admin →</a>
@@ -566,6 +569,9 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
        this the denial went to the browser console only, and the grid, the engine and every
        report treated everyone as available with nothing on screen to say data was missing. -->
   <div id="vacDeniedBanner" style="display:none;margin:0 0 14px;padding:10px 14px;border-radius:8px;background:#efe9e8;border:1px solid #d6c7c4;color:#4a1911;font-size:12.5px;font-weight:600"></div>
+  <!-- [168 · §648 F1] THE FULL-FILE WARNING: shown while a schedule document is over 75% of Firestore's 1 MiB limit, one line
+       per file, the fullest first (renderFullFileBand); a click opens File Sizes. -->
+  <div id="fullFileBanner" role="button" tabindex="0" onclick="nav('filesizes')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nav('filesizes');}" style="display:none;cursor:pointer;margin:0 0 14px;padding:10px 14px;border-radius:8px;background:#efe9e8;border:1px solid #d6c7c4;color:#4a1911;font-size:12.5px;font-weight:800"></div>
 
   <!-- DASHBOARD -->
   <div class="panel on" id="panel-dash">
@@ -1065,8 +1071,7 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
       <div class="card-title secth" onclick="toggleSect('holidays')" title="Click to open or close this section"><span class="secta" id="secta_holidays">▸</span>Holidays<span class="sectsum" id="sectsum_holidays"></span></div>
       <div id="sect_holidays" style="display:none">
       <div style="font-size:11.5px;color:var(--t2);line-height:1.55;margin-bottom:9px">
-        The eleven US federal holidays are worked out automatically; add or remove any you like. A staffing rule can point at “holidays”, so this list is what that rule reads.<br>
-        <b>Both the real date and the federal “observed” day count</b> (§49a) — when a holiday falls at the weekend, the observed day shifts to the Friday or Monday, and <b>both days are treated as holidays</b>: the hospital runs on the real day, and the observed day is the one most of the group is off. Remove either one if that is not how your group works.
+        Eight holidays are filled in automatically: New Year's Day, MLK Day, Presidents' Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and Christmas Day. Each counts on its observed day: a holiday on a Saturday is the Friday before, on a Sunday the Monday after. Add or remove any day you like. A staffing rule can point at “holidays”, so this list is what that rule reads.
       </div>
       <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:9px">
         <span class="lbl" style="font-size:10px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.06em">Year</span>
@@ -1375,6 +1380,27 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
       <div id="auditList" style="max-height:75vh;overflow:auto"></div>
     </div>
   </div>
+
+  <!-- [169 · §648 E1] E-MAIL LOG: every e-mail this site asked the mail server to send (its records with by "sched"),
+       read by mailLogRead when the page opens and on Refresh; painted by renderMailLog. -->
+  <div class="panel" id="panel-maillog">
+    <div class="page-title" style="font-size:16px;margin-bottom:4px">E-mail Log</div>
+    <div class="page-sub" style="margin-bottom:12px">Every e-mail this site has asked the mail server to send.</div>
+    <div class="card" style="padding:10px 12px;max-width:100%;box-sizing:border-box">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;margin-bottom:8px"><span id="mlCount"></span><button class="btn btn-ghost" id="mlRefresh" style="padding:2px 10px;font-size:11.5px" onclick="mailLogRead()">Refresh</button></div>
+      <div id="mlCapped" style="display:none;font-size:12px;font-weight:700;color:var(--red);margin-bottom:8px"></div>
+      <div id="mlWrap" style="overflow-x:auto;max-width:100%"><table class="grid" style="width:100%"><thead><tr>
+        <th style="text-align:left">When</th><th style="text-align:left">To</th><th style="text-align:left">Address</th><th style="text-align:left">Kind</th><th style="text-align:left">Result</th>
+      </tr></thead><tbody id="mlBody"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- [168 · §648 F1] FILE SIZES: how full each schedule document is, of Firestore's 1 MiB limit (_fsAll); painted by renderFileSizes. -->
+  <div class="panel" id="panel-filesizes">
+    <div class="page-title" style="font-size:16px;margin-bottom:4px">File Sizes</div>
+    <div class="page-sub" style="margin-bottom:12px">How full each schedule file is, of its size limit. A file over 75% also shows a warning band on every admin page.</div>
+    <div class="card" style="padding:10px 12px"><div id="fsList"></div></div>
+  </div>
 </div>
 
 <!-- Shift demand modal — DECISIONS §9 -->
@@ -1528,7 +1554,7 @@ table.grid td.srow1{text-align:left;font-weight:700;max-width:190px;overflow:hid
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, doc, collection, query, orderBy, limit, setDoc, updateDoc, deleteDoc, deleteField, getDoc, getDocs, writeBatch, arrayUnion, arrayRemove, runTransaction, serverTimestamp, onSnapshot as _onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, collection, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc, deleteField, getDoc, getDocs, writeBatch, arrayUnion, arrayRemove, runTransaction, serverTimestamp, onSnapshot as _onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js";
 
@@ -1557,9 +1583,110 @@ initializeAppCheck(app, {
 const db=getFirestore(app), auth=getAuth(app);
 // [134 · RA-6 B-4] An optional third argument receives a listener's error, so a reader can
 // say so on screen instead of sitting on its first value for ever. The console line stays.
-const onSnapshot=(r,cb,onErr)=>{ try{ return _onSnapshot(r,cb,err=>{ console.warn('listener',err&&err.code); if(onErr){ try{ onErr(err); }catch(_){} } }); }catch(e){ console.warn(e); if(onErr){ try{ onErr(e); }catch(_){} } return ()=>{}; } };
+const onSnapshot=(r,cb,onErr)=>{ try{ return _onSnapshot(r,snap=>{ try{ return cb(snap); } finally { _fsCheck(r,snap); } },err=>{ console.warn('listener',err&&err.code); if(onErr){ try{ onErr(err); }catch(_){} } }); }catch(e){ console.warn(e); if(onErr){ try{ onErr(e); }catch(_){} } return ()=>{}; } };
 
 // dailysched — this system's own data (fully separate from the auction)
+// ══════════════════════════════════════════════════════════════════════════════
+// [168 · §648 F1] FILE SIZES — how full each schedule document is, of Firestore's 1 MiB per-document limit, like the
+// auction's Settings → File Sizes (its builds 573 and 575). Owner, 3 Dec 2026: "Add a file sizes item like the auction has.
+// I think this is more at risk for filling because it doesn't necessarily reset each year." · F1 "No yearly split".
+// Every top-level dailysched/<id> document that arrives through onSnapshot above is measured AFTER the page's own
+// handler, by Firestore's published size rule (string = its UTF-8 bytes + 1; number and timestamp 8; boolean and null 1;
+// a list = its values; a map = its keys + values; a document = its name + its fields + 32) — the auction's own functions,
+// ported. It READS NOTHING and WRITES NOTHING: it measures what the page has already loaded, so it adds no Firestore read.
+// Not measured: day documents, request / swap / open-shift items, change items and audit entries (one small document per
+// day or entry each, so none can fill), and the auction's vacations/* documents (the auction lists those). A document
+// that does not exist is not listed. Over 75% (the auction's threshold) a file also shows on #fullFileBanner, every page.
+// Every part catches its own errors: if it fails, the feed and the page behave as without it.
+// ══════════════════════════════════════════════════════════════════════════════
+const FS_LIMIT=1048576, FS_WARN=0.75;
+const _fsAll=new Map(); // document path -> {path, id, bytes, t10} (t10 = tenths of a percent, rounded down)
+const FS_NAMES={shiftCatalog:'Shift catalog',quotas:'Quotas',rules:'Rules',requestTypes:'Request types',groups:'Groups',
+  groupMembers:'Group members',categories:'MD and CRNA list',fteMap:'FTE',tags:'Shift tags',compPool:'Group comparison',
+  callBaseline:'Call starting baseline',callArchive:'Call totals by year',printConfig:'Print settings',
+  feedTokens:'Calendar feed links',feedConfig:'Calendar feed switch',feedMail:'Calendar feed e-mails',adminAccess:'Admin list',
+  auditLog:'Audit log (early entries)',requests:'Requests (early entries)',swaps:'Swaps (early entries)',openShifts:'Open shifts (early entries)'};
+// The UTF-8 length of a string: the browser's own encoder for a long one, else counted here (a lone surrogate counts 3).
+const _fsEnc=(typeof TextEncoder!=='undefined')?new TextEncoder():null;
+function _fsU8(s){
+  if(s.length>64&&_fsEnc) return _fsEnc.encode(s).length;
+  let n=0;
+  for(let i=0;i<s.length;i++){
+    const c=s.charCodeAt(i);
+    if(c<0x80) n+=1;
+    else if(c<0x800) n+=2;
+    else if(c>=0xD800&&c<=0xDBFF&&i+1<s.length&&s.charCodeAt(i+1)>=0xDC00&&s.charCodeAt(i+1)<=0xDFFF){ n+=4; i++; }
+    else n+=3;
+  }
+  return n;
+}
+function _fsStr(s){ return _fsU8(String(s))+1; }
+// A document's name: each part of its path as a string, plus 16.
+function _fsName(path){ let n=16; for(const p of String(path).split('/')) n+=_fsStr(p); return n; }
+// One value's size.
+function _fsBytes(v){
+  if(v===null||v===undefined) return 1;
+  const t=typeof v;
+  if(t==='string') return _fsStr(v);
+  if(t==='number'||t==='bigint') return 8;
+  if(t==='boolean') return 1;
+  if(Array.isArray(v)){ let n=0; for(const x of v) n+=_fsBytes(x); return n; }
+  if(t==='object'){
+    if(v instanceof Date||typeof v.toMillis==='function') return 8; // a timestamp
+    if(typeof v.toUint8Array==='function'){ try{ return v.toUint8Array().length; }catch(_){ return 0; } } // bytes
+    if(typeof v.latitude==='number'&&typeof v.longitude==='number'&&typeof v.isEqual==='function') return 16; // a map point
+    if(typeof v.path==='string'&&v.firestore) return _fsName(v.path); // a reference to a document
+    let n=0; for(const k of Object.keys(v)) n+=_fsStr(k)+_fsBytes(v[k]); return n; // a map
+  }
+  return 8;
+}
+function _fsDocBytes(path,data){ return _fsName(path)+_fsBytes(data||{})+32; }
+// Measure one arriving document: a top-level schedule document only (not a query, not a day or an item).
+function _fsCheck(ref,snap){
+  try{
+    const path=ref&&ref.path;
+    if(typeof path!=='string'||!/^dailysched\/[^\/]+$/.test(path)||!snap||typeof snap.data!=='function') return;
+    const was=_fsAll.get(path);
+    if(typeof snap.exists==='function'&&!snap.exists()){ if(was){ _fsAll.delete(path); markDirty('filesizes','fullfile'); } return; }
+    const data=snap.data();
+    const bytes=(data&&typeof data==='object')?_fsDocBytes(path,data):0;
+    const t10=Math.floor(1000*bytes/FS_LIMIT);
+    _fsAll.set(path,{path:path,id:path.slice(11),bytes:bytes,t10:t10});
+    if(!was||was.t10!==t10) markDirty('filesizes','fullfile'); // repainted when its tenth of a percent changes
+  }catch(_){}
+}
+function _fsFile(e){
+  if(Object.prototype.hasOwnProperty.call(FS_NAMES,e.id)) return FS_NAMES[e.id];
+  const m=/^sched_(\d{4})-(\d{2})$/.exec(e.id);
+  return (m&&MON3[Number(m[2])-1])?'Schedule, '+MON3[Number(m[2])-1]+' '+m[1]:e.id;
+}
+// To one decimal: "12.3%"; below 0.1%, "under 0.1%" (the auction's 575 form).
+function _fsPct(e){ const t=e.t10/10; return t<0.1?'under 0.1%':t.toFixed(1)+'%'; }
+// The rows, the fullest first (ties by name): what File Sizes and the band both read.
+function fileSizesOf(){
+  return Array.from(_fsAll.values()).sort((a,b)=>b.bytes-a.bytes||_fsFile(a).localeCompare(_fsFile(b)))
+    .map(e=>({path:e.path,name:_fsFile(e),bytes:e.bytes,pct:_fsPct(e),full:e.bytes>FS_LIMIT*FS_WARN}));
+}
+function renderFileSizes(){
+  try{
+    const el=document.getElementById('fsList'); if(!el) return;
+    const L=fileSizesOf();
+    if(!L.length){ el.innerHTML='<div class="page-sub" style="margin:0">Loading…</div>'; return; }
+    el.innerHTML=L.map(e=>'<div class="rowline fsrow"'+(e.full?' style="color:var(--red);font-weight:700"':'')+'><span class="fsname">'+esc(e.name)
+      +'</span><span class="mono fspct" style="margin-left:auto">'+esc(e.pct)+'</span></div>').join('');
+  }catch(_){}
+}
+function renderFullFileBand(){
+  try{
+    const el=document.getElementById('fullFileBanner'); if(!el) return;
+    const L=fileSizesOf().filter(e=>e.full);
+    if(!L.length){ el.style.display='none'; el.textContent=''; return; }
+    el.innerHTML=L.map((e,i)=>'<div>FILE NEARLY FULL — '+esc(e.name)+' is '+esc(e.pct)+' of its size limit.'+(i===L.length-1?' Tap for details.':'')+'</div>').join('');
+    el.style.display='block';
+  }catch(_){}
+}
+window.renderFileSizes=renderFileSizes;
+window.fileSizesProbe=fileSizesOf;   // module scope is invisible to tests — HANDOFF trap 1
 const catalogRef  = doc(db,"dailysched","shiftCatalog");
 // [89 · §98] dailysched/eligibility is RETIRED. Its handle is gone so nothing can reach for it
 // by habit; the document itself is untouched on disk, read by nothing and written by nothing.
@@ -2014,6 +2141,103 @@ function renderAudit(){
 // window.foo=... assignment. The bare "renderAudit" binding above still
 // serves every in-module call (renderAll(), the auditRef listener).
 window.renderAudit=renderAudit;
+
+// ── [169 · §648 E1 · §649] E-MAIL LOG (Records) ──
+// Every e-mail this site asked the mail server to send: the shared outbox's records with `by` "sched" (only the schedule
+// admin writes those), whatever became of them. Read ONCE when the page opens and on Refresh - no listener, nothing at
+// sign-in, nothing on any other page. One equality filter and a cap, no order: Firestore answers that from its automatic
+// one-field index (no composite index); newest first is sorted here. The rules let a schedule admin list these records only
+// when the query itself asks for by == "sched". One row per address of every record; a record with no address yet (or
+// none at all) has one row. Billed per read: the records returned (at least 1) + the rule's look-ups (1 or 2).
+const SL_KINDS={calendar:'Calendar link'};   // a later kind of schedule e-mail adds one entry here (§649)
+let _mlRecs=[], _mlState='', _mlBusy=false, _mlCapped=false;
+// A stored time as milliseconds: a Firestore Timestamp, its plain {seconds,nanoseconds} shape, or a number; 0 when absent.
+function _mlMs(v){
+  if(typeof v==='number') return v>0?v:0;
+  if(v&&typeof v.toMillis==='function'){ try{ const n=v.toMillis(); return n>0?n:0; }catch(_){ return 0; } }
+  if(v&&typeof v.seconds==='number') return v.seconds*1000+Math.floor((Number(v.nanoseconds)||0)/1e6);
+  return 0;
+}
+function _mlKind(d){
+  if(d.kind==='retry'&&/^cal_/.test(String(d.of||''))) return SL_KINDS.calendar+' (sent again)';
+  if(Object.prototype.hasOwnProperty.call(SL_KINDS,d.kind)) return SL_KINDS[d.kind];
+  return (typeof d.subj==='string'&&d.subj)?d.subj:String(d.kind||'');
+}
+// One address's outcome (r = res[address], or null for a record with no address).
+function _mlResult(d,r){
+  if(r&&r.ok===true) return {k:'sent'};
+  if(d.q===true) return {k:'wait'};
+  if(d.st==='notsent') return {k:'failed',why:String((r&&r.err)||d.reason||'')};
+  if(d.st==='off') return {k:'off'};
+  if(d.st==='sent') return {k:'sent'};
+  return {k:'not',why:String(d.reason||'')};
+}
+function mailLogRows(){
+  const out=[];
+  for(const rec of _mlRecs){
+    const id=String(rec.id||''), d=(rec.d&&typeof rec.d==='object')?rec.d:{};
+    if(d.by!=='sched') continue;
+    const res=(d.res&&typeof d.res==='object')?d.res:{};
+    const base=_mlMs(d.done)||_mlMs(d.at), kind=_mlKind(d), u=String(d.u||'');
+    const addrs=Object.keys(res).sort();
+    if(!addrs.length){ out.push({id:id,u:u,to:'',kind:kind,at:base,res:_mlResult(d,null)}); continue; }
+    for(const a of addrs){ const r=(res[a]&&typeof res[a]==='object')?res[a]:{}; out.push({id:id,u:u,to:a,kind:kind,at:_mlMs(r.at)||base,res:_mlResult(d,r)}); }
+  }
+  out.sort((x,y)=>(y.at-x.at)||(x.id<y.id?-1:x.id>y.id?1:0)||(x.to<y.to?-1:x.to>y.to?1:0));
+  return out;
+}
+// The read: one at a time (a press while one is under way does nothing), and only for a signed-in admin.
+async function mailLogRead(){
+  if(_mlBusy) return;
+  _mlBusy=true; _mlState='loading'; markDirty('maillog');
+  try{
+    await authReady;
+    if(!_currentAdminEmail) throw new Error('no signed-in admin');
+    const qs=await getDocs(query(collection(db,'mailOutbox'),where('by','==','sched'),limit(1000)));
+    const recs=[]; qs.forEach(s=>recs.push({id:s.id,d:s.data()}));
+    _mlRecs=recs; _mlCapped=recs.length>=1000; _mlState='ok';
+  }catch(e){ _mlRecs=[]; _mlCapped=false; _mlState='err'; console.warn('E-mail Log read failed',e); }
+  finally{ _mlBusy=false; markDirty('maillog'); }
+}
+window.mailLogRead=mailLogRead;
+function _mlPill(t,tone){
+  const bg=tone==='green'?'var(--green)':tone==='red'?'var(--red)':'rgba(74,80,90,.18)', fg=(tone==='green'||tone==='red')?'#ffffff':'#1f2329';
+  return '<span class="mlpill" style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;background:'+bg+';color:'+fg+'">'+esc(t)+'</span>';
+}
+function _mlWhenLong(ms){ try{ return new Date(ms).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(_){ return ''; } }
+function renderMailLog(){
+  try{
+    const body=document.getElementById('mlBody'), cnt=document.getElementById('mlCount'), cap=document.getElementById('mlCapped');
+    if(!body||!cnt||!cap) return;
+    const line=t=>'<tr><td colspan="5" style="text-align:left;color:var(--t3);padding:6px 4px;white-space:normal">'+esc(t)+'</td></tr>';
+    const L=_mlState==='ok'?mailLogRows():[];
+    const capOn=_mlState==='ok'&&_mlCapped;
+    cap.textContent=capOn?'Some e-mails are not listed: this page reads at most 1,000 at a time.':''; cap.style.display=capOn?'block':'none';
+    if(_mlState==='err'){ cnt.innerHTML=''; body.innerHTML=line('Could not read the E-mail Log. Press Refresh to try again.'); return; }
+    if(_mlState!=='ok'){ cnt.innerHTML=''; body.innerHTML=line('Loading…'); return; }
+    if(!L.length){ cnt.innerHTML=''; body.innerHTML=line('No e-mails yet.'); return; }
+    const nf=L.filter(r=>r.res.k==='failed').length;
+    cnt.innerHTML='<strong>'+L.length+' e-mail'+(L.length===1?'':'s')+'</strong> · '+_mlPill(nf+' failed',nf?'red':'green')+' <span style="color:var(--t3)">· newest first</span>';
+    const td='<td style="text-align:left;padding:3px 6px">';
+    body.innerHTML=L.map(r=>{
+      const nm=displayName(r.u);
+      const x=r.res;
+      const result=x.k==='sent'?_mlPill('✓ sent','green')
+        :x.k==='failed'?_mlPill('✗ failed','red')+' <span style="color:var(--t2)">'+esc(x.why||'no reason recorded')+'</span>'
+        :x.k==='off'?_mlPill('Not sent — off','grey')
+        :x.k==='wait'?_mlPill('Waiting to send','grey')
+        :_mlPill('Not sent','grey')+(x.why?' <span style="color:var(--t2)">'+esc(x.why)+'</span>':'');
+      return '<tr class="mlrow">'
+        +'<td style="text-align:left;padding:3px 6px" title="'+esc(r.at?_mlWhenLong(r.at):'')+'">'+esc(r.at?fmtTs(r.at):'—')+'</td>'
+        +td+'<b>'+esc(r.u)+'</b>'+(nm&&nm!==r.u?' '+esc(nm):'')+'</td>'
+        +td+esc(r.to||'—')+'</td>'
+        +td+esc(r.kind)+'</td>'
+        +td+result+'</td></tr>';
+    }).join('');
+  }catch(_){}
+}
+window.renderMailLog=renderMailLog;
+window.mailLogProbe=()=>({state:_mlState,busy:_mlBusy,capped:_mlCapped,rows:mailLogRows()});   // module scope is invisible to tests - HANDOFF trap 1
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -2517,6 +2741,7 @@ window.nav=function(id,el){
   // [66 · S2] entering a panel renders it fresh — data may have changed while hidden.
   if(typeof PANEL_KEYS!=='undefined'&&PANEL_KEYS[id]) markDirty(...PANEL_KEYS[id]);
   if(id==='engine'&&typeof renderEngine==='function') renderEngine();   // [120] the month label and the form
+  if(id==='maillog'&&typeof mailLogRead==='function') mailLogRead();   // [169 · §648 E1] the E-mail Log reads when it opens
 };
 
 // ── Month ──
@@ -5715,20 +5940,16 @@ window.setShiftSite=async function(id,site){
 // definitions and the nth-weekday / last-weekday helpers are the auction's; the return type
 // is not.
 //
-// [62 · §49a] BOTH the actual date AND the federal "observed" day count as holidays. The
-// hospital runs on the real day; the observed day is when most of the group is off. What
-// follows was written when only the real
-// day. That is a guess about how this group works, so it is stated here and in the UI, and
-// the override list is how it gets corrected.
+// [167 · §647] EIGHT holidays fill in automatically, and each counts on ONE day: its observed
+// day. Owner ruling, 3 Dec 2026: "I want only the 8 holidays listed to auto-pupulate. Always
+// observed days only". Any other day (Juneteenth, Indigenous Peoples' Day, Veterans Day, a
+// group's own day) is added by hand with "+ Add a day"; any automatic day can be removed.
 // ══════════════════════════════════════════════════════════════════════════════
 function nthDowOf(year,month,dow,k){ const d=new Date(year,month,1); let c=0;
   for(;;){ if(d.getDay()===dow){ c++; if(c===k) return new Date(d); } d.setDate(d.getDate()+1); } }
 function lastDowOf(year,month,dow){ const d=new Date(year,month+1,0); while(d.getDay()!==dow) d.setDate(d.getDate()-1); return d; }
-// The eleven US federal holidays — more than the auction's seven, which is trimmed to the
-// ones that shape bidding. A hospital may not care about all eleven; that is what the
-// remove list is for.
-// [62 · §49a] BOTH dates. Owner ruling, 16 Aug 2026: "Observed holiday matters for this…
-// Both real holiday and observed holiday should be included… for all holidays."
+// The eight automatic holidays, on their real dates. autoHolidays() below turns them into
+// the days that count.
 //
 // Federal rule: a holiday landing on a Saturday is observed the Friday before; on a Sunday,
 // the Monday after. Computed from the ACTUAL day of the week rather than a hardcoded list
@@ -5746,33 +5967,35 @@ function federalHolidays(year){
     {k:'mlk',      label:'MLK Day',         d:nthDowOf(year,0,1,3)},
     {k:'presidents',label:"Presidents' Day",d:nthDowOf(year,1,1,3)},
     {k:'memorial', label:'Memorial Day',    d:lastDowOf(year,4,1)},
-    {k:'juneteenth',label:'Juneteenth',     d:new Date(year,5,19)},
     {k:'july4',    label:'Independence Day',d:new Date(year,6,4)},
     {k:'labor',    label:'Labor Day',       d:nthDowOf(year,8,1,1)},
-    {k:'columbus', label:'Indigenous Peoples’ Day', d:nthDowOf(year,9,1,2)},
-    {k:'veterans', label:'Veterans Day',    d:new Date(year,10,11)},
     {k:'thanks',   label:'Thanksgiving',    d:nthDowOf(year,10,4,4)},
     {k:'christmas',label:'Christmas Day',   d:new Date(year,11,25)},
   ].map(h=>{ const o=observedOf(h.d); return {...h,date:dKey(h.d),observed:o?dKey(o):null}; });
 }
-// The effective calendar for a year: computed federal dates, minus the ones an admin
-// removed, plus the ones an admin added. §19 — two sources for one answer is allowed here
-// only because every override is SHOWN as a deliberate change (§49).
+// [167 · §647] THE ONE LIST of a year's automatic days. holidaySet (what the "Holidays"
+// staffing rule, the month grid, the Today box and the uncovered list read) and
+// renderHolidays (the list on the Holidays card) both read it, so they cannot disagree.
+// Each holiday counts on its observed day only, labelled "(observed)" when that is not its
+// real date. New Year's Day on a Saturday is observed on 31 December of the year BEFORE, so
+// it belongs to that year's list and not its own: the next year's holidays are read too,
+// and only the days inside `year` are kept.
+function autoHolidays(year){
+  const out=[];
+  for(const y of [year,year+1]) for(const h of federalHolidays(y)){
+    const day=h.observed||h.date;
+    if(day.slice(0,4)===String(year)) out.push({date:day,label:h.observed?h.label+' (observed)':h.label});
+  }
+  return out.sort((a,b)=>a.date.localeCompare(b.date));
+}
+// The effective calendar for a year: the automatic days, minus the ones an admin removed,
+// plus the ones an admin added. §19 — two sources for one answer is allowed here only
+// because every override is SHOWN as a deliberate change (§49).
 function holidaySet(year){
   const cfg=catalog.holidays||{};
   const removed=new Set(cfg.removed||[]);
   const out=new Map();
-  const put=(date,label,kind)=>{ if(date && !removed.has(date)) out.set(date,{label,src:'federal',kind}); };
-  for(const h of federalHolidays(year)){
-    put(h.date,h.label,'actual');
-    // [62] The observed day is a SEPARATE holiday, not a replacement. Both count.
-    if(h.observed) put(h.observed,h.label+' (observed)','observed');
-  }
-  // New Year's Day of the FOLLOWING year, when it falls on a Saturday, is observed on
-  // 31 December of THIS one. Without this the last day of the year is silently not a
-  // holiday — a whole-year bug that only appears every few years and is easy to miss.
-  const nyNext=new Date(year+1,0,1), oNext=observedOf(nyNext);
-  if(oNext && oNext.getFullYear()===year) put(dKey(oNext),"New Year's Day (observed)",'observed');
+  for(const h of autoHolidays(year)) if(!removed.has(h.date)) out.set(h.date,{label:h.label,src:'federal'});
   for(const a of (cfg.added||[])) if(a&&a.date) out.set(a.date,{label:a.label||'Holiday',src:'added',kind:'added'});
   return out;
 }
@@ -6558,30 +6781,21 @@ function renderHolidays(){
   const year=Number(sel.value)||yNow;
   const cfg=catalog.holidays||{};
   const removed=new Set(cfg.removed||[]);
-  const fed=federalHolidays(year);
   const added=(cfg.added||[]).filter(a=>a&&a.date&&a.date.slice(0,4)===String(year));
   const row=(date,label,src,off)=>{
     const d=new Date(Number(date.slice(0,4)),Number(date.slice(5,7))-1,Number(date.slice(8,10)));
-    const wd=DOW_SHORT[d.getDay()], weekend=(d.getDay()===0||d.getDay()===6);
+    const wd=DOW_SHORT[d.getDay()];
     return '<div class="rowline" style="'+(off?'opacity:.5':'')+'">'
       +'<b style="min-width:190px;font-size:12.5px">'+esc(label)+'</b>'
       +'<span class="mono" style="font-size:11.5px;color:var(--t2)">'+esc(wd)+' '+esc(date)+'</span>'
-      +(weekend?'<span style="font-size:10.5px;color:#4a4f5a;font-weight:700">falls at the weekend — the observed day below counts too</span>':'')
       +'<span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;background:'
         +(src==='added'?'#e5eee8;color:#2b5540':(off?'#efe9e8;color:#4a1911':'#eeebe2;color:#4a505a'))+'">'
         +(src==='added'?'you added this':(off?'you removed this':'federal'))+'</span>'
       +'<span style="margin-left:auto"><button class="btn btn-ghost" style="font-size:11px;color:'+(off?'var(--green)':'var(--red)')+'" onclick="toggleHoliday(\''+esc(date)+'\',\''+esc(src)+'\','+(off?'false':'true')+')">'
         +(src==='added'?'Remove':(off?'Put it back':'Remove'))+'</button></span></div>';
   };
-  // [62 · §49a] Real date AND observed day, each its own removable row.
-  const rows=[];
-  for(const h of fed){
-    rows.push({date:h.date,label:h.label});
-    if(h.observed) rows.push({date:h.observed,label:h.label+' (observed)'});
-  }
-  const nyNext=new Date(year+1,0,1), oNext=observedOf(nyNext);
-  if(oNext && oNext.getFullYear()===year) rows.push({date:dKey(oNext),label:"New Year's Day (observed)"});
-  rows.sort((a,b)=>a.date.localeCompare(b.date));
+  // [167 · §647] The rows are autoHolidays(year), the same list holidaySet counts.
+  const rows=autoHolidays(year);
   document.getElementById('holList').innerHTML =
       rows.map(h=>row(h.date,h.label,'federal',removed.has(h.date))).join('')
     + added.map(a=>row(a.date,a.label||'Holiday','added',false)).join('')
@@ -6820,7 +7034,7 @@ function sectSummaries(){
   const n=shiftList().length;
   const ss=document.getElementById('sectsum_shifts');
   if(ss) ss.textContent=sectOpen.shifts?'':(n+(n===1?' shift':' shifts'));
-  // Holidays are DERIVED (catalog.holidays + federalHolidays(year)), so there is no map to count.
+  // Holidays are DERIVED (catalog.holidays + autoHolidays(year)), so there is no map to count.
   // Counting the RENDERED rows was tried first and was wrong: renderCatalog runs before
   // renderHolidays on boot, so the bar showed "0 days" until something else happened to
   // re-render it. Ask the same function the list itself is built from — then the bar cannot
@@ -10520,6 +10734,8 @@ const RENDER_FN={
   groups:renderGroups, quotas:renderQuotas, rules:renderRules, reqtypes:renderReqTypes, print:renderPrint, feeds:renderFeeds,
   elig:renderElig, catalog:renderCatalog, families:renderFamilies, stats:renderStats,
   coverage:renderCoverage, audit:renderAudit, reports:renderReports, badges:renderBadges,
+  filesizes:renderFileSizes, fullfile:renderFullFileBand,   // [168 · §648 F1]
+  maillog:renderMailLog,   // [169 · §648 E1]
 };
 const PANEL_KEYS={
   dash:['board','dash'], grid:['grid','baseline','cellmodal','legacyBanner'],
@@ -10527,11 +10743,11 @@ const PANEL_KEYS={
   users:['users','usersLock','adminAccess'], groups:['groups'], elig:['elig'],
   quotas:['quotas'], rules:['rules'], reqtypes:['reqtypes'], print:['print'], feeds:['feeds'],
   catalog:['catalog','catLock'], families:['families'], stats:['stats'],
-  coverage:['coverage'], engine:['engine'], reports:['reports'], audit:['audit'],
+  coverage:['coverage'], engine:['engine'], reports:['reports'], audit:['audit'], maillog:['maillog'], filesizes:['filesizes'],
 };
 // Always rendered even for hidden panels: nav badges, the unconverted-month banner (its
 // STATE gates writers), the rehearsal pill, the cell modal (floats over everything).
-const ALWAYS_KEYS=new Set(['badges','legacyBanner','cellmodal']);   // [120] 'rehearsal' retired
+const ALWAYS_KEYS=new Set(['badges','legacyBanner','cellmodal','fullfile']);   // [120] 'rehearsal' retired · [168] the full-file band shows on every page
 function renderBadges(){
   const rb=document.getElementById('reqBadge');
   if(rb){ const p=(requests.list||[]).filter(r=>r.status==='pending').length; rb.textContent=p?('('+p+')'):''; }
