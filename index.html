@@ -18,7 +18,7 @@
   // real incident: the tab's favicon/refresh icon flickered continuously
   // and the page never became interactive.
   var PAGE = 'index';
-  var BUILD = 58;      // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 59;      // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -1717,17 +1717,38 @@ let _userJustSignedIn=false;
 // public data flowing). Clicking the button replaces the anonymous user with a
 // Google user; the second onAuthStateChanged handler below resolves that user's
 // email to their initials and runs the EXISTING finishSignIn() flow.
+// [schedule 174 · §670] B · A LOST ANSWER IS SAID. After a Google sign-in tap, once this page is back in front (the Google window gone), if no
+// Google sign-in has arrived 8 s later, the line below shows. In a Home Screen web app on an iPhone, Firebase opens Google in a window it
+// cannot watch, so its own "window closed" never comes and the tap would otherwise wait with no word. A late answer still signs in, and
+// the page's usual sign-in path clears the line.
+let _siPending=0, _siSeq=0, _siTimer=null;
+function _siStart(){ _siPending=++_siSeq; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } return _siPending; }
+function _siStop(){ _siPending=0; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } }
+function _siArm(){
+  if(!_siPending||document.visibilityState!=='visible') return;
+  if(_siTimer) clearTimeout(_siTimer);
+  const id=_siPending;
+  _siTimer=setTimeout(()=>{ _siTimer=null; if(_siPending!==id) return; _siPending=0;
+    if(auth.currentUser&&!auth.currentUser.isAnonymous) return; // the answer came: nothing to say
+    showSignErr("Google sign-in didn't finish. Tap Sign in with Google again."); }, 8000);
+}
+document.addEventListener('visibilitychange',_siArm); window.addEventListener('focus',_siArm);
 window.userGoogleSignIn=async function(){
   showSignErr('');
+  _siStart(); // [schedule 174 · §670] B
   try{
     const remember=document.getElementById('signRememberMe');
     const doRemember=!remember || remember.checked;
-    await setPersistence(auth, doRemember ? browserLocalPersistence : browserSessionPersistence).catch(()=>{});
+    // [schedule 174 · §670] A: Google opens straight from the tap — nothing is waited for before signInWithPopup (an iPhone trusts a pop-up only
+    // then). The Remember-me choice is still applied first: Firebase queues it ahead of storing the sign-in.
+    setPersistence(auth, doRemember ? browserLocalPersistence : browserSessionPersistence).catch(()=>{});
     _userJustSignedIn=true;
     const provider=new GoogleAuthProvider();
     if(provider.setCustomParameters) provider.setCustomParameters({prompt:'select_account'});
     await signInWithPopup(auth, provider);
   }catch(e){
+    if(e&&e.code==='auth/cancelled-popup-request') return; // [schedule 174 · §670] C: a newer tap took over; its own outcome speaks
+    _siStop();
     _userJustSignedIn=false;
     showSignErr('Google sign-in failed: '+((e&&e.message)||e)+' — if a pop-up was blocked, allow pop-ups for this site and try again.');
   }
@@ -1738,6 +1759,7 @@ window.userGoogleSignIn=async function(){
 let _schedSensitiveSubbed=false;
 onAuthStateChanged(auth, async u => {
   if(!(u && !u.isAnonymous && u.email)) return;   // ignore the anon read session
+  _siStop(); // [schedule 174 · §670] B: the answer came
   // Authenticated now: read the shared login map with OUR OWN credentials, so the
   // rules can forbid ANONYMOUS reads of it while sign-in still works (no longer
   // depends on the anonymous bootstrap having pre-loaded loginEmails).

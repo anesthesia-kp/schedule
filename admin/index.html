@@ -13,7 +13,7 @@
   // ever, per browser tab — see index.html's matching comment for why this
   // guard exists (it fixes a real reload-loop incident on the user site).
   var PAGE = 'admin';
-  var BUILD = 173;    // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 174;    // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('../versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -13637,6 +13637,7 @@ function _enterAdmin(u){
 window.adminContinue=function(){ if(_pendingAdminUser) _enterAdmin(_pendingAdminUser); };
 window.adminSignInAsOther=function(){ try{localStorage.removeItem('adminRemembered');}catch(_){}; _pendingAdminUser=null; signOut(auth).catch(()=>{}); };
 onAuthStateChanged(auth, async u=>{
+  if(u) _siStop(); // [schedule 174 · §670] B: the answer came
   const justNow=_justSignedIn; _justSignedIn=false;
   const ok=await checkAdminAccess(u);
   const gate=document.getElementById('authGate');
@@ -13662,8 +13663,25 @@ onAuthStateChanged(auth, async u=>{
     if(window._authBtnReset) window._authBtnReset();   // [144 · V-15] the button works again
   }
 });
+// [schedule 174 · §670] B · A LOST ANSWER IS SAID. After a Google sign-in tap, once this page is back in front (the Google window gone), if no
+// Google sign-in has arrived 8 s later, the line below shows. In a Home Screen web app on an iPhone, Firebase opens Google in a window it
+// cannot watch, so its own "window closed" never comes and the tap would otherwise wait with no word. A late answer still signs in, and
+// the page's usual sign-in path clears the line.
+let _siPending=0, _siSeq=0, _siTimer=null;
+function _siStart(){ _siPending=++_siSeq; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } return _siPending; }
+function _siStop(){ _siPending=0; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } }
+function _siArm(){
+  if(!_siPending||document.visibilityState!=='visible') return;
+  if(_siTimer) clearTimeout(_siTimer);
+  const id=_siPending;
+  _siTimer=setTimeout(()=>{ _siTimer=null; if(_siPending!==id) return; _siPending=0;
+    if(auth.currentUser&&!auth.currentUser.isAnonymous) return; // the answer came: nothing to say
+    { const e=document.getElementById('authGateErr'); if(e) e.textContent="Google sign-in didn't finish. Tap Sign in with Google again."; if(window._authBtnReset) window._authBtnReset(); } }, 8000);
+}
+document.addEventListener('visibilitychange',_siArm); window.addEventListener('focus',_siArm);
 window.adminGoogleSignIn=async function(){
   const err=document.getElementById('authGateErr'); if(err) err.textContent='';
+  _siStart(); // [schedule 174 · §670] B
   // [144 · V-15] The gate takes seconds and the button gave no sign the click landed, so it was
   // pressed three times. It disables and says so until sign-in settles either way.
   const btn=document.getElementById('authGateBtn'); const btnHtml=btn?btn.innerHTML:'';
@@ -13673,13 +13691,15 @@ window.adminGoogleSignIn=async function(){
   try{
     const remember=document.getElementById('authRememberMe');
     const doRemember = !remember || remember.checked;
-    await setPersistence(auth, doRemember ? browserLocalPersistence : browserSessionPersistence).catch(()=>{});
+    // [schedule 174 · §670] A: Google opens straight from the tap — nothing is waited for before signInWithPopup (an iPhone trusts a pop-up only
+    // then). The Remember-me choice is still applied first: Firebase queues it ahead of storing the sign-in.
+    setPersistence(auth, doRemember ? browserLocalPersistence : browserSessionPersistence).catch(()=>{});
     try{ if(doRemember) localStorage.setItem('adminRemembered','1'); else localStorage.removeItem('adminRemembered'); }catch(_){}
     _justSignedIn=true;
     const provider=new GoogleAuthProvider();
     if(provider.setCustomParameters) provider.setCustomParameters({prompt:'select_account'});
     await signInWithPopup(auth, provider);
-  }catch(e){ _justSignedIn=false; if(err) err.textContent='Sign-in failed: '+((e&&e.message)||e); busy(false); }
+  }catch(e){ if(e&&e.code==='auth/cancelled-popup-request') return; /* [schedule 174 · §670] C: a newer tap took over */ _siStop(); _justSignedIn=false; if(err) err.textContent='Sign-in failed: '+((e&&e.message)||e); busy(false); }
 };
 window.adminSignOut=function(){ try{localStorage.removeItem('adminRemembered');}catch(_){}; signOut(auth).catch(()=>{}); };
 
