@@ -18,7 +18,7 @@
   // real incident: the tab's favicon/refresh icon flickered continuously
   // and the page never became interactive.
   var PAGE = 'index';
-  var BUILD = 61;      // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 62;      // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -1730,7 +1730,7 @@ let _siPending=0, _siSeq=0, _siTimer=null, _siHid=false;
 var _siSeenUid='', _siAuthFn=null;
 function _siAnswer(u){ if(u&&!u.isAnonymous&&_siSeenUid!==u.uid&&typeof _siAuthFn==='function') _siAuthFn(u); }
 function _siStart(){ _siPending=++_siSeq; _siHid=false; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } return _siPending; }
-function _siStop(){ _siPending=0; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } _siBusy(false); } // [schedule 176 · §675] the button back
+function _siStop(hold){ _siPending=0; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } if(!hold) _siBusy(false); } // [schedule 176 · §675] the button back · [schedule staff 62 · §676] hold: not yet — the page is still finishing the sign-in
 // [schedule 176 · §675] the Google button says the tap landed — disabled, "Signing in…" — until the sign-in settles: signed in or a real
 // failure (_siStop), or the 8 s line. Its own words come back each time, so a later sign-out finds the usual button.
 var _siBtnHtml=null;
@@ -1777,7 +1777,8 @@ let _schedSensitiveSubbed=false;
 onAuthStateChanged(auth, _siAuthFn = async u => {
   if(!(u && !u.isAnonymous)) _siSeenUid=''; else if(_siSeenUid===u.uid) return; else _siSeenUid=u.uid; // [schedule 175 · §675] B: once per sign-in
   if(!(u && !u.isAnonymous && u.email)) return;   // ignore the anon read session
-  _siStop(); // [schedule 174 · §670] B: the answer came
+  _siStop(true); // [schedule 174 · §670] B: the answer came · [schedule staff 62 · §676] the count stops; "Signing in…" holds until this listener ends (finally, below)
+  try{
   // Authenticated now: read the shared login map with OUR OWN credentials, so the
   // rules can forbid ANONYMOUS reads of it while sign-in still works (no longer
   // depends on the anonymous bootstrap having pre-loaded loginEmails).
@@ -1819,6 +1820,7 @@ onAuthStateChanged(auth, _siAuthFn = async u => {
       w.style.display='block';
     }
   }
+  } finally { _siBusy(false); } // [schedule staff 62 · §676] the button back once the page has finished the sign-in
 });
 
 // ── "Welcome back" one-tap panel — same pattern as the Vacation Auction's
