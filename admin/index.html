@@ -13,7 +13,7 @@
   // ever, per browser tab — see index.html's matching comment for why this
   // guard exists (it fixes a real reload-loop incident on the user site).
   var PAGE = 'admin';
-  var BUILD = 175;    // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 176;    // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('../versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -13696,7 +13696,7 @@ window.adminGoogleSignIn=async function(){
   // [144 · V-15] The gate takes seconds and the button gave no sign the click landed, so it was
   // pressed three times. It disables and says so until sign-in settles either way.
   const btn=document.getElementById('authGateBtn'); const btnHtml=btn?btn.innerHTML:'';
-  const busy=on=>{ if(!btn) return; btn.disabled=on; if(on) btn.innerHTML='Signing in… (a Google window opens; then the site checks your access)'; else btn.innerHTML=btnHtml; };
+  const busy=on=>{ if(!btn) return; btn.disabled=on; if(on) btn.textContent='Signing in…'; else btn.innerHTML=btnHtml; }; // [schedule 176 · §675] the same words on every sign-in page
   window._authBtnReset=()=>busy(false);
   busy(true);
   try{

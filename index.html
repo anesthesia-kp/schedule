@@ -18,7 +18,7 @@
   // real incident: the tab's favicon/refresh icon flickered continuously
   // and the page never became interactive.
   var PAGE = 'index';
-  var BUILD = 60;      // bump this AND versions.json[PAGE] on each deploy of this file
+  var BUILD = 61;      // bump this AND versions.json[PAGE] on each deploy of this file
   (function(){
     function chk(){
       fetch('versions.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
@@ -1730,7 +1730,13 @@ let _siPending=0, _siSeq=0, _siTimer=null, _siHid=false;
 var _siSeenUid='', _siAuthFn=null;
 function _siAnswer(u){ if(u&&!u.isAnonymous&&_siSeenUid!==u.uid&&typeof _siAuthFn==='function') _siAuthFn(u); }
 function _siStart(){ _siPending=++_siSeq; _siHid=false; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } return _siPending; }
-function _siStop(){ _siPending=0; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } }
+function _siStop(){ _siPending=0; if(_siTimer){ clearTimeout(_siTimer); _siTimer=null; } _siBusy(false); } // [schedule 176 · §675] the button back
+// [schedule 176 · §675] the Google button says the tap landed — disabled, "Signing in…" — until the sign-in settles: signed in or a real
+// failure (_siStop), or the 8 s line. Its own words come back each time, so a later sign-out finds the usual button.
+var _siBtnHtml=null;
+function _siBusy(on){ try{ const b=document.getElementById('userGoogleBtn'); if(!b) return;
+  if(on){ if(_siBtnHtml===null) _siBtnHtml=b.innerHTML; b.disabled=true; b.style.opacity='.6'; b.textContent='Signing in…'; }
+  else if(_siBtnHtml!==null){ b.disabled=false; b.style.opacity=''; b.innerHTML=_siBtnHtml; _siBtnHtml=null; } }catch(_){} }
 function _siArm(){
   // [schedule 175 · §675] A: the 8 s count starts only once the page has been hidden (Google's window in front) and is shown again —
   // never from the focus that comes a split second after the tap, while the person is still choosing an account.
@@ -1738,7 +1744,7 @@ function _siArm(){
   if(!_siPending||!_siHid||document.visibilityState!=='visible') return;
   if(_siTimer) clearTimeout(_siTimer);
   const id=_siPending;
-  _siTimer=setTimeout(()=>{ _siTimer=null; if(_siPending!==id) return; _siPending=0;
+  _siTimer=setTimeout(()=>{ _siTimer=null; if(_siPending!==id) return; _siPending=0; _siBusy(false); // [schedule 176 · §675] the button back with the line
     if(auth.currentUser&&!auth.currentUser.isAnonymous) return; // the answer came: nothing to say
     showSignErr("Google sign-in didn't finish. Tap Sign in with Google again."); }, 8000);
 }
@@ -1746,6 +1752,7 @@ document.addEventListener('visibilitychange',_siArm);
 window.userGoogleSignIn=async function(){
   showSignErr('');
   _siStart(); // [schedule 174 · §670] B
+  _siBusy(true); // [schedule 176 · §675] "Signing in…" from the tap
   try{
     const remember=document.getElementById('signRememberMe');
     const doRemember=!remember || remember.checked;
